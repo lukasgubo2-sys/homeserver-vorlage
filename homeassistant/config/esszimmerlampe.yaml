@@ -1,0 +1,149 @@
+# Esszimmerlampe = smarte Farb-Glühbirne im Wohnzimmer/Esszimmer neben dem Display.
+# light.esszimmerlampe (RGB + Weiß 2700–6500 K), sensor.esszimmerlampe_leistung / _energie.
+# Wäsche-Signal (pulsiert blau): siehe lampensignal.yaml.
+#
+# Hier: Lampe geht an, wenn Person4 heimkommt (person.person4, Handy im WLAN) – immer, auch tagsüber
+#, wenn die Person mindestens 15 min weg war und kein Urlaubsmodus läuft. Ist die Lampe schon an,
+# bleibt sie, wie sie ist. Abschaltbar mit input_boolean.esszimmerlampe_person4.
+# Szenen der Wohnzimmerlampe (Fernsehen/Stimmung/Standard, egal ob Display, Dashboard oder App): die Esszimmerlampe
+# macht mit – Farbe der oberen Leuchtmittel (sind die aus: der unteren), Helligkeit = deren Mittel; ist in der Szene
+# keins an, geht sie aus. Die Werte kommen aus sensor.wohnzimmerlampe_szenen (= scenes.yaml), Änderungen im
+# Szenen-Editor gelten also auch hier. Nicht im Urlaubsmodus (der schaltet nur die Wohnzimmerlampe).
+# Abschaltbar mit input_boolean.esszimmerlampe_szenen.
+#
+# Display-Seite Licht, Taste "Esszimmer": script.esszimmerlampe_umschalten (pulsiert sie gerade = Signal beenden).
+input_boolean:
+  esszimmerlampe_szenen: {name: Esszimmerlampe macht Szenen der Wohnzimmerlampe mit, icon: mdi:palette}
+  esszimmerlampe_person4: {name: "Esszimmerlampe an, wenn Person4 heimkommt", icon: mdi:home-heart}
+
+script:
+  esszimmerlampe_umschalten:
+    alias: Esszimmerlampe an/aus (pulsiert sie, wird das Signal beendet)
+    icon: mdi:lightbulb
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: binary_sensor.esszimmerlampe_signal
+            state: "on"
+        then:
+          - action: script.lampensignal_beenden
+        else:
+          - action: light.toggle
+            target: {entity_id: light.esszimmerlampe}
+            data: {transition: 1}
+
+automation:
+  - id: esszimmerlampe_szene
+    alias: Licht – Esszimmerlampe übernimmt die Szene der Wohnzimmerlampe
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: [scene.wohnzimmerlampe_fernsehen, scene.wohnzimmerlampe_lesen, scene.wohnzimmerlampe_standard]
+    conditions:
+      - condition: state
+        entity_id: input_boolean.esszimmerlampe_szenen
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.urlaubsmodus
+        state: "off"
+      # nur echtes Einschalten (Zustand = Zeitpunkt), nicht das Wiederherstellen beim HA-Start / Neuladen
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and as_datetime(trigger.to_state.state) is not none
+             and now() - as_datetime(trigger.to_state.state) < timedelta(seconds=30) }}
+    actions:
+      - variables:
+          # Namen wie in licht/szenen_lesen.py (TASTEN)
+          name: >-
+            {{ {'scene.wohnzimmerlampe_fernsehen': 'Fernsehen', 'scene.wohnzimmerlampe_lesen': 'Stimmung',
+                'scene.wohnzimmerlampe_standard': 'Standard'}[trigger.entity_id] }}
+          ziel: >-
+            {%- set sz = (state_attr('sensor.wohnzimmerlampe_szenen', 'szenen') or {}).get(name, {}) -%}
+            {%- set oben = sz.items() | selectattr('0', 'search', '_oben_') | selectattr('1.an') | map(attribute='1') | list -%}
+            {%- set unten = sz.items() | selectattr('0', 'search', '_unten_') | selectattr('1.an') | map(attribute='1') | list -%}
+            {%- set an = oben or unten -%}
+            {%- if not sz -%} {{ {} }}
+            {%- elif not an -%} {{ {'state': 'off'} }}
+            {%- else -%}
+              {%- set h = [1, an | map(attribute='h') | map('int', 128) | average | round(0) | int] | max -%}
+              {%- if an[0].modus == 'color_temp' and an[0].k -%}
+                {{ {'state': 'on', 'brightness': h, 'color_temp_kelvin': an[0].k | int} }}
+              {%- else -%}
+                {{ {'state': 'on', 'brightness': h, 'hs_color': an[0].hs or [30, 90]} }}
+              {%- endif -%}
+            {%- endif -%}
+      - condition: template
+        value_template: "{{ ziel is mapping and ziel.state is defined }}"
+      # Display-Szenentasten beenden auch das Wäsche-Signal: erst die Wiederherstellung abwarten
+      - delay: 1
+      - wait_template: "{{ is_state('script.esszimmerlampe_puls', 'off') }}"
+        timeout: 15
+      - if:
+          - condition: state
+            entity_id: binary_sensor.esszimmerlampe_signal
+            state: "on"
+        then:
+          # pulsiert noch (Szene ohne Signal-Ende gewählt, z. B. im Dashboard): nicht stören, gilt danach
+          - action: scene.create
+            data:
+              scene_id: esszimmerlampe_vor_puls
+              entities:
+                light.esszimmerlampe: "{{ ziel }}"
+        else:
+          - if: "{{ ziel.state == 'off' }}"
+            then:
+              - action: light.turn_off
+                target: {entity_id: light.esszimmerlampe}
+                data: {transition: 1}
+            else:
+              - action: light.turn_on
+                target: {entity_id: light.esszimmerlampe}
+                data: "{{ dict(ziel.items() | rejectattr('0', 'eq', 'state') | list, transition=1) }}"
+
+  - id: esszimmerlampe_person4_heim
+    alias: Licht – Esszimmerlampe an, wenn Person4 heimkommt
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: person.person4
+        to: home
+    conditions:
+      - condition: state
+        entity_id: input_boolean.esszimmerlampe_person4
+        state: "on"
+      - condition: state
+        entity_id: input_boolean.urlaubsmodus
+        state: "off"
+      # wirklich weg gewesen (nicht nur kurz aus dem WLAN oder HA-Neustart)
+      - condition: template
+        value_template: >-
+          {{ trigger.from_state is not none and trigger.from_state.state not in ['home', 'unknown', 'unavailable']
+             and now() - trigger.from_state.last_changed > timedelta(minutes=15) }}
+    actions:
+      - variables:
+          licht: {state: "on", brightness: 204, color_mode: color_temp, color_temp_kelvin: 2700}
+      - if:
+          - condition: state
+            entity_id: binary_sensor.esszimmerlampe_signal
+            state: "on"
+        then:
+          # pulsiert gerade (Wäsche fertig): nicht stören, aber danach soll sie an sein statt aus
+          - if: "{{ state_attr('scene.esszimmerlampe_vor_puls', 'entity_id') is not none
+                    and is_state_attr('scene.esszimmerlampe_vor_puls', 'entity_id', ['light.esszimmerlampe']) }}"
+            then:
+              - action: scene.create
+                data:
+                  scene_id: esszimmerlampe_vor_puls
+                  entities:
+                    light.esszimmerlampe: "{{ licht }}"
+        else:
+          - condition: state
+            entity_id: light.esszimmerlampe
+            state: "off"
+          - action: light.turn_on
+            target: {entity_id: light.esszimmerlampe}
+            data:
+              brightness_pct: 80
+              color_temp_kelvin: 2700
+              transition: 2

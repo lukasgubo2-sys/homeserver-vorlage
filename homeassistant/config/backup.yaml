@@ -1,0 +1,80 @@
+# Homeserver-Backup auf Person1s PC: Skript ~/homeserver/backup/homeserver-backup.sh
+# läuft einmal am Tag, sobald der PC an ist (systemd-Timer, 12:00–23:30 alle 30 min ein Versuch) und meldet sich per Ereignis "homeserver_backup"
+# (status ok / fehler / pc_aus, text, dauer_min, groesse).
+# Nicht zu verwechseln mit HAs eigener Sicherung (sensor.backup_*), die nur auf dem Server liegt.
+
+template:
+  - trigger:
+      - trigger: event
+        event_type: homeserver_backup
+    sensor:
+      # letzter Versuch: ok / fehler / pc_aus
+      - name: Homeserver-Backup Status
+        unique_id: homeserver_backup_status
+        icon: >-
+          {{ {'ok': 'mdi:cloud-check', 'fehler': 'mdi:cloud-alert', 'pc_aus': 'mdi:desktop-tower-monitor'}
+             .get(trigger.event.data.status, 'mdi:cloud-question') }}
+        state: "{{ trigger.event.data.status }}"
+        attributes:
+          text: "{{ trigger.event.data.text | default('') }}"
+          zeitpunkt: "{{ now().isoformat() }}"
+
+  - trigger:
+      - trigger: event
+        event_type: homeserver_backup
+        event_data:
+          status: ok
+    sensor:
+      - name: Homeserver-Backup zuletzt erfolgreich
+        unique_id: homeserver_backup_zuletzt
+        icon: mdi:backup-restore
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+        attributes:
+          dauer_min: "{{ trigger.event.data.dauer_min | default('') }}"
+          groesse: "{{ trigger.event.data.groesse | default('') }}"
+
+automation:
+  - id: homeserver_backup_erinnerung
+    alias: Backup – Erinnerung, PC abends anlassen
+    description: >-
+      Gab es 4 Tage lang kein erfolgreiches Backup auf den PC, kommt um 18 Uhr ein Hinweis aufs Handy
+      (danach jeden Tag wieder, bis eins geklappt hat). Das Backup läuft, sobald der PC zwischen 12 und 24 Uhr an ist.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "18:00:00"
+    conditions:
+      - >-
+        {% set z = states('sensor.homeserver_backup_zuletzt_erfolgreich') | as_datetime %}
+        {{ z is none or now() - z > timedelta(days=4) }}
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Homeserver-Backup
+          message: >-
+            {% set z = states('sensor.homeserver_backup_zuletzt_erfolgreich') | as_datetime %}
+            {{ 'Es gab noch kein Backup auf deinen PC.' if z is none else
+               'Letztes Backup auf deinen PC vor ' ~ (now() - z).days ~ ' Tagen.' }}
+            Schalte den PC heute für etwa 30 Minuten ein, dann sichert der Server automatisch.
+          data:
+            tag: homeserver_backup
+
+  - id: homeserver_backup_fehler
+    alias: Backup – Fehler melden
+    description: >-
+      Ist der PC erreichbar, aber das Backup schlägt fehl, sofort Hinweis aufs Handy
+      (PC aus ist kein Fehler, dafür gibt es die Erinnerung nach 4 Tagen).
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: homeserver_backup
+        event_data:
+          status: fehler
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Homeserver-Backup fehlgeschlagen
+          message: "{{ trigger.event.data.text }} – Log: journalctl --user -u homeserver-backup"
+          data:
+            tag: homeserver_backup

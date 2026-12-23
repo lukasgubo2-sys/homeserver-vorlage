@@ -1,0 +1,107 @@
+{#- Welches messbare Gerät hängt an welcher Phase? EINZIGE Stelle für neue Geräte (siehe phasen.yaml).
+    Je Gerät: Name | Farbe (Display, hex) | Leistungs-Sensor | Verlauf 24 h (Sensor, Attribut) | Verlauf 7 Tage (Sensor, Attribut)
+    Phasen aus den Messwerten bestimmt (Sprünge beim Schalten). Im Beispiel
+    speist das Balkonkraftwerk auf C ein; Wärmepumpe, Klimaanlage und Balkonkraftwerk haben Messzangen. -#}
+{%- set GERAETE = {
+  'a': [
+    ['Schreibtisch',    '64B5F6', 'sensor.steckdose_schreibtisch_leistung',    'sensor.display_verlauf_geraete', 'schreibtisch',    'sensor.display_woche_geraete'],
+    ['Waschmaschine',   'BA68C8', 'sensor.waschmaschine_leistung',             'sensor.display_verlauf_geraete', 'waschmaschine',   'sensor.display_woche_geraete'],
+    ['Weihnachtsstern', 'FFD54F', 'sensor.steckdose_weihnachtsstern_leistung', 'sensor.display_verlauf_geraete', 'weihnachtsstern', 'sensor.display_woche_geraete'],
+  ],
+  'b': [
+    ['Wärmepumpe',      'EC407A', 'sensor.waermepumpe_messzange_leistung',    'sensor.display_verlauf_geraete', 'waermepumpe',     'sensor.display_woche_geraete'],
+  ],
+  'c': [
+    ['Klimaanlage',     '4DD0E1', 'sensor.klimaanlage_person1_leistung',        'sensor.display_verlauf_geraete', 'klimaanlage',     'sensor.display_woche_geraete'],
+  ],
+} -%}
+{%- set REST = ['Übriges', '78838D'] -%}
+{#- Einspeisung: negative Werte, im Display und Dashboard nach unten gezeichnet -#}
+{%- set SOLAR = ['Balkonkraftwerk', 'F9A825'] -%}
+{%- set SOLAR_PHASE = 'c' -%}
+{#- Für die Verläufe: vor diesem Zeitpunkt speiste das Balkonkraftwerk auf Phase A ein (nur nach einem Umbau nötig: Zeitpunkt des Umbaus eintragen) -#}
+{%- set UMBAU = as_timestamp('2020-01-01T00:00:00+01:00') -%}
+
+{#- Attribut immer als Text "1,2,3" (HA macht aus Zahlenlisten sonst Listen) -#}
+{% macro als_text(a) -%}
+{{- (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -}}
+{%- endmacro %}
+
+{#- Liste um einen Wert verlängern, höchstens n Werte -#}
+{% macro anhaengen(a, neu, n) -%}
+{%- set alt = als_text(a) -%}
+{{- ((alt.split(',') if alt else []) + [neu])[-n:] | join(',') -}}
+{%- endmacro %}
+
+{#- Mittlere Leistung (W) aus zwei Zählerständen in kWh; leer, wenn einer fehlt oder der Zähler zurückgesprungen ist -#}
+{% macro mittel_w(alt, neu, pro_stunde) -%}
+{%- if is_number(alt) and is_number(neu) and neu | float >= alt | float -%}
+{{- ((neu | float - alt | float) * 1000 * pro_stunde) | round(0) | int -}}
+{%- endif -%}
+{%- endmacro %}
+
+{#- Erzeugung des Balkonkraftwerks in W (Messzange: Einspeisung ist negativ) -#}
+{% macro solar_w() -%}
+{{- [0 - states('sensor.balkonkraftwerk_messzange_leistung') | float(0), 0] | max | round(0) | int -}}
+{%- endmacro %}
+
+{#- Verbrauch auf der Phase in W = Netz + Balkonkraftwerk (nur auf SOLAR_PHASE) -#}
+{% macro phase_verbrauch(p) -%}
+{%- set solar = solar_w() | float(0) if p == SOLAR_PHASE else 0 -%}
+{{- [states('sensor.strom_phase_' ~ p ~ '_leistung') | float(0) + solar, 0] | max | round(0) | int -}}
+{%- endmacro %}
+
+{#- Nicht zugeordneter Verbrauch in W -#}
+{% macro phase_uebriges(p) -%}
+{%- set ns = namespace(s=0) -%}
+{%- for g in GERAETE[p] %}{% set ns.s = ns.s + states(g[2]) | float(0) %}{% endfor -%}
+{{- [phase_verbrauch(p) | float - ns.s, 0] | max | round(0) | int -}}
+{%- endmacro %}
+
+{#- Aktuelle Werte: "Name;Farbe;W|Name;Farbe;W|…", dann Übriges und (nur SOLAR_PHASE) das Balkonkraftwerk negativ -#}
+{% macro phase_jetzt(p) -%}
+{%- for g in GERAETE[p] -%}
+{{- g[0] }};{{ g[1] }};{{ states(g[2]) | float(0) | round(0) | int }}|
+{%- endfor -%}
+{{- REST[0] }};{{ REST[1] }};{{ phase_uebriges(p) -}}
+{%- if p == SOLAR_PHASE %}|{{ SOLAR[0] }};{{ SOLAR[1] }};{{ 0 - solar_w() | int }}{% endif -%}
+{%- endmacro %}
+
+{#- Woher der Strom gerade kommt (kleine Zeile oben rechts) -#}
+{% macro phase_info(p) -%}
+{%- set netz = states('sensor.strom_phase_' ~ p ~ '_leistung') | float(0) | round(0) | int -%}
+{{- 'ins Netz' if netz < 0 else 'aus dem Netz' }} {{ netz | abs }} W
+{%- endmacro %}
+
+{#- Verlauf je Gerät, gleich lang (n Werte, links mit "leer" aufgefüllt): "Name;Farbe;1,2,3|…|Übriges;Farbe;…".
+    woche = false: 144 × 10 min, true: 168 × 1 h. Ohne Netzwert bleibt auch "Übriges" leer. -#}
+{% macro phase_verlauf(p, woche) -%}
+{%- set n = 168 if woche else 144 -%}
+{%- set leer = [''] * n -%}
+{%- set netz = (leer + als_text(state_attr('sensor.display_woche_energie' if woche else 'sensor.display_verlauf_phasen', p)).split(','))[-n:] -%}
+{%- set solar = (leer + als_text(state_attr('sensor.display_woche_geraete' if woche else 'sensor.display_verlauf_geraete', 'solar')).split(','))[-n:] -%}
+{%- set schritt = 3600 if woche else 600 -%}
+{%- set start = (as_timestamp(now()) // schritt - n) * schritt -%}
+{%- set ns = namespace(listen=[]) -%}
+{%- for g in GERAETE[p] -%}
+{%- set ns.listen = ns.listen + [(leer + als_text(state_attr(g[5] if woche else g[3], g[4])).split(','))[-n:]] -%}
+{{- g[0] }};{{ g[1] }};{{ ns.listen[-1] | join(',') }}|
+{%- endfor -%}
+{{- REST[0] }};{{ REST[1] }};
+{%- for i in range(n) -%}
+{%- if is_number(netz[i]) -%}
+{%- set sp = 'a' if start + i * schritt < UMBAU else SOLAR_PHASE -%}
+{%- set x = namespace(s=netz[i] | float + (solar[i] | float(0) if p == sp else 0)) -%}
+{%- for l in ns.listen %}{% set x.s = x.s - l[i] | float(0) %}{% endfor -%}
+{{- [x.s, 0] | max | round(0) | int -}}
+{%- endif -%}
+{{- ',' if not loop.last -}}
+{%- endfor -%}
+{%- if p == SOLAR_PHASE -%}
+|{{ SOLAR[0] }};{{ SOLAR[1] }};
+{%- for i in range(n) -%}
+{%- if start + i * schritt >= UMBAU and is_number(solar[i]) %}{{ 0 - (solar[i] | float | round(0) | int) }}{% endif -%}
+{{- ',' if not loop.last -}}
+{%- endfor -%}
+{%- endif -%}
+{%- endmacro %}

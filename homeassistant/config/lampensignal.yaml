@@ -1,0 +1,300 @@
+# Lampensignal: die zwei UNTEREN Leuchtmittel der Wohnzimmerlampe pulsieren langsam (bis 60 %), wenn etwas zu tun ist.
+#   rot  = Bad-Fenster offen? (input_boolean.bad_fenster_warnung, siehe bad_fenster.yaml)   – hat Vorrang
+#   blau = Wäsche fertig (sensor.waschmaschine_status = fertig, siehe balkonkraftwerk.yaml)
+# sensor.lampensignal sagt, welches Signal gerade laufen soll (bad / waesche / aus); die Automation unten schaltet.
+# Danach kommt der Zustand von vorher zurück (Schnappschuss-Szene beim Start des Signals).
+#
+# Beenden (script.lampensignal_beenden): Display-Seite Licht (Taste "Signal aus", eine Szene, "Aus", Helligkeit),
+# Hinweis antippen, "Ausgeräumt". Bad-Warnung ist dann weg; bei der Wäsche hört nur das Licht auf, der Hinweis
+# "Wäsche ist fertig" bleibt bis "Ausgeräumt" (input_boolean.waesche_signal_quittiert).
+#
+# Das Pulsieren macht das Leuchtmittel selbst (Szenen-Format von Tuya-Leuchtmitteln, "Atmen", über text.*_szene), Home Assistant
+# schickt also nur einen Befehl. Aufbau der Szene: Nummer, dann je Farbe 13 Byte: Wechselzeit, Übergangszeit,
+# Art (02 = Atmen), H, S, V, Hell, Temp.
+#
+# Dazu die Esszimmerlampe (Glühbirne mit eigenem Skript): pulsiert ebenfalls blau, wenn die
+# Wäsche fertig ist (binary_sensor.esszimmerlampe_signal, abschaltbar mit input_boolean.waesche_esszimmerlampe).
+# Beendet wird sie mit demselben script.lampensignal_beenden. Das Pulsieren läuft als Shelly-Skript "puls" auf der
+# Lampe (licht/esszimmerlampe_puls.js), HA schickt nur Script.Start / Script.Stop.
+input_boolean:
+  waesche_lampe_pulsieren: {name: Wäsche fertig – Wohnzimmerlampe pulsiert blau, icon: mdi:lightbulb-alert}
+  waesche_esszimmerlampe: {name: Wäsche fertig – Esszimmerlampe pulsiert blau, icon: mdi:lightbulb-alert}
+  waesche_signal_quittiert: {name: Wäsche – Lampensignal schon beendet, icon: mdi:lightbulb-off}
+  # intern: das nächste "aus" nicht zurückstellen (am Display wurde gleich eine Szene gewählt)
+  lampensignal_nicht_zurueck: {name: Lampensignal – nicht zurückstellen, icon: mdi:lightbulb-off}
+
+template:
+  - sensor:
+      - name: Lampensignal
+        unique_id: lampensignal
+        icon: >-
+          {{ 'mdi:lightbulb-alert' if this.state in ['bad', 'waesche'] else 'mdi:lightbulb-outline' }}
+        state: >-
+          {%- if is_state('input_boolean.bad_fenster_warnung', 'on') and is_state('input_boolean.bad_fenster_lampe', 'on') -%} bad
+          {%- elif is_state('sensor.waschmaschine_status', 'fertig') and is_state('input_boolean.waesche_signal_quittiert', 'off')
+                   and (is_state('input_boolean.waesche_lampe_pulsieren', 'on') or is_state('input_boolean.waesche_esszimmerlampe', 'on')) -%} waesche
+          {%- else -%} aus
+          {%- endif -%}
+  - binary_sensor:
+      - name: Esszimmerlampe – Signal
+        unique_id: esszimmerlampe_signal
+        icon: mdi:lightbulb-alert
+        state: >-
+          {{ is_state('sensor.waschmaschine_status', 'fertig') and is_state('input_boolean.waesche_signal_quittiert', 'off')
+             and is_state('input_boolean.waesche_esszimmerlampe', 'on') }}
+
+rest_command:
+  # beliebiger RPC-Aufruf an ein Shelly-Gerät; basis = configuration_url des Geräts (folgt einer neuen IP)
+  shelly_rpc:
+    url: "{{ basis }}/rpc/{{ methode }}?{{ parameter | default('') }}"
+    method: get
+    timeout: 10
+
+script:
+  wohnzimmerlampe_puls:
+    alias: Wohnzimmerlampe – untere Lampen pulsieren (an/aus)
+    icon: mdi:pulse
+    mode: queued
+    fields:
+      an:
+        description: true = pulsieren, false = Zustand von vorher wiederherstellen
+        required: true
+        selector:
+          boolean:
+      farbe:
+        description: Farbton 0–360 (0 rot, 240 blau)
+        example: 240
+        selector:
+          number: {min: 0, max: 360}
+    variables:
+      lampen: [light.wohnzimmer_unten_links, light.wohnzimmer_unten_rechts]
+      # Tempo des Atmens 0–100 (0x00–0x64, 70 = "mittel")
+      tempo: 70
+      # voll gesättigt; hell = V 600 (60 %), dunkel = V 10 (1 %)
+      szene: >-
+        {%- set t = '%02x' | format(tempo | int) -%}
+        {%- set einheit = t ~ t ~ '02' ~ ('%04x' | format(farbe | default(240) | int)) ~ '03e8' -%}
+        04{{ einheit }}02580000 0000{{ einheit }}000a00000000
+    sequence:
+      - if: "{{ an }}"
+        then:
+          # schon am Pulsieren -> keinen neuen Schnappschuss (sonst wäre die Signalfarbe der Zustand von vorher)
+          - if: "{{ lampen | map('state_attr', 'effect') | select('eq', 'Scene') | list | count == 0 }}"
+            then:
+              - action: scene.create
+                data:
+                  scene_id: wohnzimmerlampe_vor_puls
+                  snapshot_entities: "{{ lampen }}"
+          - action: light.turn_on
+            continue_on_error: true
+            target: {entity_id: "{{ lampen }}"}
+            data: {effect: Scene}
+          - action: text.set_value
+            continue_on_error: true
+            target:
+              entity_id: [text.wohnzimmerlampe_unten_links_szene, text.wohnzimmerlampe_unten_rechts_szene]
+            data:
+              value: "{{ szene | replace(' ', '') }}"
+        else:
+          # am Display wurde gleich eine Szene gewählt -> nichts zurückstellen
+          - if:
+              - condition: state
+                entity_id: input_boolean.lampensignal_nicht_zurueck
+                state: "on"
+            then:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.lampensignal_nicht_zurueck}
+              - stop: Szene gewählt
+          # nur zurückstellen, wenn noch gepulst wird (sonst hat jemand inzwischen selbst etwas eingestellt)
+          - condition: template
+            value_template: "{{ lampen | map('state_attr', 'effect') | select('eq', 'Scene') | list | count > 0 }}"
+          # (eine mit scene.create angelegte Szene hat bis zum ersten Einschalten den Zustand "unknown")
+          - if: "{{ state_attr('scene.wohnzimmerlampe_vor_puls', 'entity_id') is not none }}"
+            then:
+              - action: scene.turn_on
+                target: {entity_id: scene.wohnzimmerlampe_vor_puls}
+            else:
+              # Schnappschuss weg (HA-Neustart dazwischen) -> einfach aus
+              - action: light.turn_off
+                continue_on_error: true
+                target: {entity_id: "{{ lampen }}"}
+
+  esszimmerlampe_puls:
+    alias: Esszimmerlampe pulsieren (an/aus)
+    icon: mdi:pulse
+    mode: queued
+    fields:
+      an:
+        description: true = pulsieren, false = Zustand von vorher wiederherstellen
+        required: true
+        selector:
+          boolean:
+      farbe:
+        description: Farbton 0–360 (0 rot, 240 blau)
+        example: 240
+        selector:
+          number: {min: 0, max: 360}
+    variables:
+      lampe: light.esszimmerlampe
+      basis: "{{ device_attr(device_id('light.esszimmerlampe'), 'configuration_url') or '' }}"
+      skript: "id=1"   # Shelly-Skript "puls" (licht/esszimmerlampe_puls.js), siehe tools/shelly_skript_hochladen.py
+    sequence:
+      - if: "{{ an }}"
+        then:
+          - action: rest_command.shelly_rpc
+            data: {basis: "{{ basis }}", methode: Script.GetStatus, parameter: "{{ skript }}"}
+            response_variable: status
+            continue_on_error: true
+          # läuft schon -> keinen neuen Schnappschuss (sonst wäre die Signalfarbe der Zustand von vorher)
+          - if: "{{ not (status is defined and status.content is mapping and status.content.running | default(false)) }}"
+            then:
+              - action: scene.create
+                data:
+                  scene_id: esszimmerlampe_vor_puls
+                  snapshot_entities: "{{ [lampe] }}"
+          # Farbe + obere Helligkeit; das Skript pulsiert zwischen dieser Helligkeit und 1 %
+          - action: light.turn_on
+            continue_on_error: true
+            target: {entity_id: "{{ lampe }}"}
+            data:
+              hs_color: ["{{ farbe | default(240) | int }}", 100]
+              brightness_pct: 60
+              transition: 0
+          - delay: 1
+          # WLAN dort nur mäßig (−73 dBm): bis zu 3 Versuche
+          - repeat:
+              sequence:
+                - action: rest_command.shelly_rpc
+                  data: {basis: "{{ basis }}", methode: Script.Start, parameter: "{{ skript }}"}
+                  response_variable: antwort
+                  continue_on_error: true
+                - if: "{{ antwort is not defined or antwort.status | default(0) != 200 }}"
+                  then:
+                    - delay: 2
+              until: "{{ (antwort is defined and antwort.status | default(0) == 200) or repeat.index >= 3 }}"
+        else:
+          - repeat:
+              sequence:
+                - action: rest_command.shelly_rpc
+                  data: {basis: "{{ basis }}", methode: Script.Stop, parameter: "{{ skript }}"}
+                  response_variable: antwort
+                  continue_on_error: true
+                - if: "{{ antwort is not defined or antwort.status | default(0) != 200 }}"
+                  then:
+                    - delay: 2
+              until: "{{ (antwort is defined and antwort.status | default(0) == 200) or repeat.index >= 3 }}"
+          # lief es nicht mehr, hat jemand die Lampe ausgeschaltet (dann beendet sich das Skript selbst) -> so lassen
+          - condition: template
+            value_template: "{{ antwort is defined and antwort.content is mapping and antwort.content.was_running | default(false) }}"
+          - delay: 1
+          - if: "{{ state_attr('scene.esszimmerlampe_vor_puls', 'entity_id') is not none }}"
+            then:
+              - action: scene.turn_on
+                target: {entity_id: scene.esszimmerlampe_vor_puls}
+            else:
+              # Schnappschuss weg (HA-Neustart dazwischen) -> einfach aus
+              - action: light.turn_off
+                continue_on_error: true
+                target: {entity_id: "{{ lampe }}"}
+
+  lampensignal_beenden:
+    alias: Lampensignal beenden (Bad-Fenster zu / Wäsche gesehen)
+    description: >-
+      Beendet das Pulsieren der Wohnzimmerlampe: Bad-Warnung aus, Wäsche-Signal quittiert (der Wäsche-Hinweis bleibt).
+      Mit szene (Szenen-Entität oder "aus") wird gleich die Szene eingestellt statt des Zustands von vorher –
+      so benutzen es die Szenen-Tasten am Display, also auch, wenn gar kein Signal läuft.
+    icon: mdi:lightbulb-off
+    mode: queued
+    fields:
+      szene:
+        description: scene.wohnzimmerlampe_… oder "aus"; leer = Zustand von vorher
+        example: scene.wohnzimmerlampe_fernsehen
+        selector:
+          text:
+    sequence:
+      - variables:
+          aktiv: "{{ states('sensor.lampensignal') in ['bad', 'waesche'] }}"
+          ziel: "{{ szene | default('') | string | trim }}"
+      - if: "{{ aktiv and ziel != '' }}"
+        then:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.lampensignal_nicht_zurueck}
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.bad_fenster_warnung}
+      - if:
+          - condition: state
+            entity_id: sensor.waschmaschine_status
+            state: fertig
+        then:
+          - action: input_boolean.turn_on
+            target: {entity_id: input_boolean.waesche_signal_quittiert}
+      - choose:
+          - conditions: "{{ ziel == 'aus' }}"
+            sequence:
+              - action: light.turn_off
+                target: {entity_id: light.wohnzimmerlampe}
+          - conditions: "{{ ziel.startswith('scene.') }}"
+            sequence:
+              - action: scene.turn_on
+                target: {entity_id: "{{ ziel }}"}
+          - conditions: "{{ aktiv }}"
+            sequence:
+              # warten, bis der Zustand von vorher zurück ist (für die Helligkeit danach)
+              - delay: 1
+              - wait_template: "{{ is_state('script.wohnzimmerlampe_puls', 'off') }}"
+                timeout: 10
+
+automation:
+  - id: lampensignal
+    alias: Licht – Lampensignal an der Wohnzimmerlampe (Bad rot, Wäsche blau)
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.lampensignal
+        not_from: ["unknown", "unavailable"]
+        not_to: ["unknown", "unavailable"]
+      - trigger: state
+        entity_id: input_boolean.waesche_lampe_pulsieren
+    actions:
+      - variables:
+          signal: "{{ states('sensor.lampensignal') }}"
+          # "waesche" kann auch nur für die Esszimmerlampe gelten
+          soll: "{{ signal == 'bad' or (signal == 'waesche' and is_state('input_boolean.waesche_lampe_pulsieren', 'on')) }}"
+      - if: "{{ soll }}"
+        then:
+          - action: script.wohnzimmerlampe_puls
+            data:
+              an: true
+              farbe: "{{ 0 if signal == 'bad' else 240 }}"
+        else:
+          - action: script.wohnzimmerlampe_puls
+            data:
+              an: false
+
+  - id: esszimmerlampe_signal
+    alias: Licht – Esszimmerlampe pulsiert blau, wenn die Wäsche fertig ist
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.esszimmerlampe_signal
+        from: ["on", "off"]
+        to: ["on", "off"]
+    actions:
+      - action: script.esszimmerlampe_puls
+        data:
+          an: "{{ trigger.to_state.state == 'on' }}"
+          farbe: 240
+
+  - id: waesche_signal_zuruecksetzen
+    alias: Licht – Wäsche-Lampensignal für die nächste Wäsche wieder scharf
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.waschmaschine_status
+        from: fertig
+      - trigger: state
+        entity_id: sensor.waschmaschine_status
+        to: fertig
+    actions:
+      - action: input_boolean.turn_off
+        target: {entity_id: input_boolean.waesche_signal_quittiert}

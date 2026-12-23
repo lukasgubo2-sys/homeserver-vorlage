@@ -1,0 +1,9 @@
+{
+  "sensor.display_kalender|liste": "Morgen;;Restmüll;m;12|Sa 26.12.;18:00;Essen mit Freunden;k;12|Mo 28.12.;;Papiertonne;m;12|Fr 01.01.;;Neujahr;h;1",
+  "sensor.display_kalender|muell": "Restmüll|Morgen|m",
+  "sensor.display_kalender|geburtstag": "Beispiel wird 30|Mo 04.01. · in 12 Tagen|g",
+  "sensor.display_kalender|termin": "Essen mit Freunden|Sa 26.12. 18:00|k",
+  "sensor.display_haus|hinweise": "",
+  "sensor.display_licht|person1": "on;80",
+  "sensor.display_licht|stern": "on;22:00"
+}

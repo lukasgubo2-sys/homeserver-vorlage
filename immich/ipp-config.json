@@ -1,0 +1,8 @@
+{
+  "ipp": {
+    "allowDownload": 1,
+    "maxDownloadQuality": "original",
+    "maxZoomQuality": "preview",
+    "showHomePage": false
+  }
+}

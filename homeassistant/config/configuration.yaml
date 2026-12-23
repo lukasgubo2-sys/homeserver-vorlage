@@ -1,0 +1,152 @@
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+# Zusatz-Konfiguration: Wohnzimmer-Display (Verlaeufe, Wetter), Werbeblocker-Pause
+homeassistant:
+  packages:
+    display: !include display.yaml
+    adguard: !include adguard.yaml
+    music_assistant: !include music_assistant.yaml
+    muell: !include muell.yaml
+    geburtstage: !include geburtstage.yaml
+    display_musik: !include display_musik.yaml
+    display_kalender: !include display_kalender.yaml
+    display_diashow: !include display_diashow.yaml
+    display_haus: !include display_haus.yaml
+    display_design: !include display_design.yaml
+    sprit: !include sprit.yaml
+    musikanlage: !include musikanlage.yaml
+    display_klimaanlage: !include display_klimaanlage.yaml
+    automationen: !include automationen.yaml
+    klima_person1: !include klima_person1.yaml
+    balkonkraftwerk: !include balkonkraftwerk.yaml
+    waermepumpe: !include waermepumpe.yaml
+    rauchmelder: !include rauchmelder.yaml
+    licht: !include licht.yaml
+    wohnzimmerlampe: !include wohnzimmerlampe.yaml
+    lampensignal: !include lampensignal.yaml
+    esszimmerlampe: !include esszimmerlampe.yaml
+    bad_fenster: !include bad_fenster.yaml
+    weihnachtsstern: !include weihnachtsstern.yaml
+    urlaub: !include urlaub.yaml
+    schreibtisch: !include schreibtisch.yaml
+    schlafen: !include schlafen.yaml
+    saugroboter: !include saugroboter.yaml
+    essen: !include essen.yaml
+    phasen: !include phasen.yaml
+    bewegungslicht: !include bewegungslicht.yaml
+    zirkulation: !include zirkulation.yaml
+    homeserver_backup: !include backup.yaml
+    strompreis: !include strompreis.yaml
+    ki_bericht: !include ki_bericht.yaml
+    ki_sprache: !include ki_sprache.yaml
+    schnellantworten: !include schnellantworten.yaml
+    sparen: !include sparen.yaml
+
+# Load frontend themes from the themes folder
+frontend:
+  themes: !include_dir_merge_named themes
+
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# Home-Assistant-Datenbank: kurzfristige Details fuer die Dashboard-Graphen (10 Tage).
+# Stundenwerte (Statistik) bleiben in HA dauerhaft. Die eigentlichen Messdaten liegen in
+# InfluxDB unter ~/messdaten (siehe influxdb: unten).
+recorder:
+  purge_keep_days: 10
+  exclude:
+    entities:
+      # nur Zwischenwerte fuer die kWh-Berechnung
+      - sensor.netzbezug_leistung
+      - sensor.einspeisung_leistung
+      # ändert sich jede Minute, Verlauf ist nutzlos
+      - sensor.datum_uhrzeit
+      # lange Fotoliste der Diashow
+      - sensor.diashow_fotos
+    entity_globs:
+      # sehr haeufige, wenig interessante Werte des Stromzaehlers
+      - sensor.strom_phase_*_spannung
+      - sensor.strom_phase_*_strom
+      - sensor.strom_phase_*_leistungsfaktor
+      - sensor.sun_next_*
+      # Spannung und Leistungsfaktor der Messzangen/Klimaanlage: bis zu 19.000 Einträge am Tag, nirgends ausgewertet
+      - sensor.*_messzange_spannung
+      - sensor.*_messzange_leistungsfaktor
+      - sensor.klimaanlage_person1_spannung
+      - sensor.klimaanlage_person1_leistungsfaktor
+      # Hilfswerte fuer das Wohnzimmer-Display (lange Listen, aendern sich staendig)
+      - sensor.display_*
+      - sensor.phase_*_mittel_10_min
+      - sensor.waermepumpe_leistung_mittel_*
+      - sensor.waermepumpe_kompressor_anteil_*
+
+# Protokoll: wie bisher ab "warning", ohne die harmlose Meldung des Grundlast-Vergleichs (sparen.yaml),
+# der zwischen 0 und 5 Uhr noch keinen Wert hat (rund 1.200 Zeilen pro Nacht).
+logger:
+  default: warning
+  filters:
+    homeassistant.components.sql:
+      - "returned no results"
+
+# Messdaten-Datenbank (InfluxDB, Ordner ~/messdaten): Rohdaten 30 Tage,
+# Minutenmittel dauerhaft (bis sie geloescht werden). Diagramme in Grafana (Port 3000).
+influxdb:
+  # Verbindung (URL, Token, Organisation, Bucket ha_roh) steht seit HA 2026.9 in der Oberfläche
+  # (Einstellungen -> Geräte & Dienste -> InfluxDB). Hier nur noch, was gespeichert wird.
+  tags_attributes:
+    - friendly_name
+  include:
+    entities:
+      - sensor.netzleistung_gesamt
+      - sensor.netzbezug
+      - sensor.einspeisung
+    entity_globs:
+      - sensor.*_temperatur
+      - sensor.*_luftfeuchtigkeit
+      - sensor.strom_phase_*_leistung
+      - sensor.strom_phase_*_bezug
+      - sensor.strom_phase_*_einspeisung
+      - sensor.homeserver_*
+      # Systemmonitor (RAM, CPU, Festplatte, Akku des Servers) für Langzeit-Trends
+      - sensor.server_*
+      - sensor.steckdose_*_leistung
+      - sensor.steckdose_*_energie
+      # Spritpreise (Tankerkönig) für Langzeit-Vergleiche
+      - sensor.sprit_*
+      # Balkonkraftwerk, Waschmaschine und Wärmepumpe
+      - sensor.waschmaschine_*
+      - sensor.balkonkraftwerk_*
+      - sensor.waermepumpe_*
+      # Klimaanlage Person1 (Messzange)
+      - sensor.klimaanlage_person1_leistung
+      - sensor.klimaanlage_person1_energie
+      # Verbrauch ohne Wärmepumpe/Klima und Grundlast nachts (phasen.yaml)
+      - sensor.haus_verbrauch_ohne_heizung
+      - sensor.haus_grundlast_nachts
+      # Strompreis-Helfer und Kosten in Euro (strompreis.yaml)
+      - input_number.strompreis
+      - input_number.einspeiseverguetung
+      - sensor.stromkosten_heute
+      # Betrieb (1 heizen / −1 kühlen / 0 aus), Sollwert und Raumtemperatur laut Gerät (klima_person1.yaml)
+      - sensor.klimaanlage_person1_betrieb
+      - sensor.klimaanlage_person1_solltemperatur
+      - sensor.klimaanlage_person1_raumtemperatur
+      - binary_sensor.waermepumpe_kompressor
+      # Einstellungen der Wärmepumpe (Heizkurven, Soll-Temperaturen) → Markierungen im Vorher/Nachher-Vergleich
+      - number.waermepumpe_*
+
+# Stromverbrauch des Homeservers aus einem eingebauten Sensor. Das geht nicht mit jedem Rechner, sonst weglassen.
+# Name des Sensors: grep . /sys/class/hwmon/hwmon*/power*_label
+command_line:
+  - sensor:
+      name: Homeserver Leistung
+      unique_id: homeserver_leistung
+      command: 'cat $(grep -l "__LEISTUNG_LABEL__" /sys/class/hwmon/hwmon*/power*_label | sed "s/_label/_input/")'
+      value_template: "{{ (value | float / 1000000) | round(2) }}"
+      unit_of_measurement: W
+      device_class: power
+      state_class: measurement
+      scan_interval: 30

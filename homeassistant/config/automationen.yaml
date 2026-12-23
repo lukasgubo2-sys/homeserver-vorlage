@@ -1,0 +1,575 @@
+# Automationen rund ums Haus (alle Hinweise gehen an Person1s Handy).
+# Jede Automation lässt sich in HA einzeln abschalten (Einstellungen → Automationen, oder Dashboard
+# "Zuhause" → System → Automationen).
+# Bewusst NICHT hier: Licht beim Kommen/Gehen/Schlafen macht die Lampen-Bridge selbst.
+# Der Außensensor liegt noch drinnen -> Frost/Hitze draußen erst, wenn er draußen hängt.
+
+input_number:
+  klima_hitze_schwelle:
+    name: Klimaanlage – Hinweis ab (warm)
+    icon: mdi:thermometer-high
+    min: 22
+    max: 32
+    step: 0.5
+    unit_of_measurement: "°C"
+  klima_kaelte_schwelle:
+    name: Klimaanlage – Hinweis ab (kalt)
+    icon: mdi:thermometer-low
+    min: 12
+    max: 20
+    step: 0.5
+    unit_of_measurement: "°C"
+
+# Netzteil des Homeservers (Laptop): 1 = angesteckt. Name des Netzteils: ls /sys/class/power_supply
+command_line:
+  - binary_sensor:
+      name: Server Netzteil
+      unique_id: server_netzteil
+      device_class: plug
+      command: cat /sys/class/power_supply/__NETZTEIL__/online
+      payload_on: "1"
+      payload_off: "0"
+      scan_interval: 20
+
+# Gedächtnis: was schon gemeldet wurde (überlebt Neustart und Neuladen)
+template:
+  - triggers:
+      - trigger: event
+        event_type: unwetter_gemeldet
+    sensor:
+      - name: Unwetter gemeldet
+        unique_id: unwetter_gemeldet
+        icon: mdi:weather-lightning
+        state: "{{ trigger.event.data.stand | count }}"
+        attributes:
+          stand: "{{ trigger.event.data.stand }}"
+  - triggers:
+      - trigger: event
+        event_type: sensoren_gemeldet
+    sensor:
+      - name: Sensoren gemeldet
+        unique_id: sensoren_gemeldet
+        icon: mdi:battery-alert
+        state: "{{ trigger.event.data.stand | count }}"
+        attributes:
+          stand: "{{ trigger.event.data.stand }}"
+  # Neue Container-Versionen (Diun, siehe diun/docker-compose.yml): gesammelt bis zur Nachricht am Samstag
+  - triggers:
+      - trigger: event
+        event_type: container_update
+        id: neu
+      - trigger: event
+        event_type: container_updates_gemeldet
+        id: gemeldet
+    sensor:
+      - name: Container-Updates
+        unique_id: container_updates
+        icon: mdi:docker
+        state: >-
+          {{ 0 if trigger.id == 'gemeldet' else
+             ((this.attributes.get('liste') or []) + [trigger.event.data.name]) | unique | list | count }}
+        attributes:
+          liste: >-
+            {{ [] if trigger.id == 'gemeldet' else
+               ((this.attributes.get('liste') or []) + [trigger.event.data.name]) | unique | list }}
+
+automation:
+  # ---------------------------------------------------------------- Person1s Zimmer
+  - id: person1_weg_zimmer_aus
+    alias: Person1s Zimmer – aus, wenn Person1 weg ist
+    description: >-
+      Ist Person1 20 Minuten nicht zuhause (HA-App), Licht in Person1s Zimmer
+      ausschalten und kurz Bescheid geben. Die Klimaanlage nur, wenn die Klima-Automatik aus ist
+      (sonst hält die Automatik das Zimmer auf dem Ziel "unterwegs", siehe klima_person1.yaml).
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.person1_unterwegs
+        to: "on"
+    actions:
+      - variables:
+          klima_an: >-
+            {{ is_state('input_boolean.klima_person1_automatik', 'off')
+               and not is_state('climate.klimaanlage_person1', 'off')
+               and states('climate.klimaanlage_person1') not in ['unavailable', 'unknown'] }}
+          lichter: >-
+            {{ ['light.wohnzimmer', 'light.lichtpanel', 'light.leuchtleiste', 'light.led_schreibtisch']
+               | select('is_state', 'on') | list }}
+      - if: "{{ klima_an }}"
+        then:
+          - action: climate.turn_off
+            target:
+              entity_id: climate.klimaanlage_person1
+      - if: "{{ lichter | count > 0 }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: "{{ lichter }}"
+      - if: "{{ klima_an or lichter | count > 0 }}"
+        then:
+          - action: notify.mobile_app_handy_person1
+            data:
+              title: Dein Zimmer ist jetzt aus
+              message: >-
+                Du bist unterwegs, deshalb habe ich
+                {{ ((['die Klimaanlage'] if klima_an else []) + (['das Licht'] if lichter | count > 0 else [])) | join(' und ') }}
+                ausgeschaltet.
+
+  - id: person1_zimmer_zu_warm
+    alias: Person1s Zimmer – zu warm, Klimaanlage vorschlagen
+    description: >-
+      Ist es in Person1s Zimmer 15 Minuten zu warm (Schwelle einstellbar) und Person1 zuhause, kommt ein
+      Hinweis mit Taste "Kühlen". Bei Solarüberschuss schon 2 °C früher. Höchstens alle 3 Stunden.
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {% set t = states('sensor.person1_wohnzimmer_temperatur') | float(0) %}
+          {% set s = states('input_number.klima_hitze_schwelle') | float(26) %}
+          {{ t >= s or (t >= s - 2 and states('sensor.netzleistung_gesamt') | float(0) < -300) }}
+        for: "00:15:00"
+    conditions:
+      - condition: state
+        entity_id: person.person1
+        state: home
+      - condition: time
+        after: "08:00:00"
+        before: "23:00:00"
+      - condition: state
+        entity_id: climate.klimaanlage_person1
+        state: ["off", "heat", "fan_only"]
+      - "{{ this.attributes.last_triggered is none or now() - this.attributes.last_triggered > timedelta(hours=3) }}"
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Dein Zimmer hat {{ states('sensor.person1_wohnzimmer_temperatur') | float | round(1) | string | replace('.', ',') }} °C
+          message: >-
+            {% set p = states('sensor.netzleistung_gesamt') | float(0) %}
+            Soll ich die Klimaanlage auf 23 °C kühlen lassen?
+            {%- if p < -300 %} Gerade gehen {{ (-p) | round(0) | int }} W Solarstrom ins Netz, das Kühlen ist also fast gratis.{% endif %}
+          data:
+            tag: klima_vorschlag
+            actions:
+              - action: KLIMA_KUEHLEN
+                title: Ja, auf 23 °C kühlen
+              - action: KLIMA_NEIN
+                title: Nein, danke
+
+  - id: person1_zimmer_zu_kalt
+    alias: Person1s Zimmer – zu kalt, Heizen vorschlagen
+    description: >-
+      Ist es in Person1s Zimmer 15 Minuten zu kalt (Schwelle einstellbar) und Person1 zuhause, kommt ein
+      Hinweis mit Taste "Heizen" (Klimaanlage, 21 °C). Höchstens alle 3 Stunden.
+    mode: single
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.person1_wohnzimmer_temperatur
+        below: input_number.klima_kaelte_schwelle
+        for: "00:15:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.klima_person1_automatik
+        state: "off"
+      - condition: state
+        entity_id: person.person1
+        state: home
+      - condition: time
+        after: "07:00:00"
+        before: "23:00:00"
+      - condition: state
+        entity_id: climate.klimaanlage_person1
+        state: ["off", "cool", "dry", "fan_only"]
+      - "{{ this.attributes.last_triggered is none or now() - this.attributes.last_triggered > timedelta(hours=3) }}"
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Dein Zimmer hat nur {{ states('sensor.person1_wohnzimmer_temperatur') | float | round(1) | string | replace('.', ',') }} °C
+          message: Soll die Klimaanlage auf 21 °C heizen?
+          data:
+            tag: klima_vorschlag
+            actions:
+              - action: KLIMA_HEIZEN
+                title: Ja, auf 21 °C heizen
+              - action: KLIMA_NEIN
+                title: Nein, danke
+
+  # Antwort auf die Tasten in den Hinweisen oben
+  - id: klima_vorschlag_antwort
+    alias: Person1s Zimmer – Antwort auf Klimaanlagen-Vorschlag
+    mode: queued
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: KLIMA_KUEHLEN
+        id: kuehlen
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: KLIMA_HEIZEN
+        id: heizen
+    actions:
+      - action: climate.set_hvac_mode
+        target:
+          entity_id: climate.klimaanlage_person1
+        data:
+          hvac_mode: "{{ 'cool' if trigger.id == 'kuehlen' else 'heat' }}"
+      - delay: 3
+      - action: climate.set_temperature
+        target:
+          entity_id: climate.klimaanlage_person1
+        data:
+          temperature: "{{ 23 if trigger.id == 'kuehlen' else 21 }}"
+
+  # ---------------------------------------------------------------- Wetter
+  - id: unwetterwarnung_hinweis
+    alias: Wetter – Unwetterwarnung
+    description: >-
+      Der Deutsche Wetterdienst warnt für den eigenen Ort mindestens vor markantem Wetter (Stufe 2, orange):
+      Hinweis an Person1 und Person3, z. B. um draußen etwas zu sichern. Meldet sich
+      wieder, wenn eine Warnung hochgestuft wird (orange -> rot) oder eine neue dazukommt, sonst nicht.
+      Was schon gemeldet ist, steht in sensor.unwetter_gemeldet.
+    mode: queued
+    max: 5
+    triggers:
+      # auch Attribute: eine zweite Warnung derselben Stufe ändert nur die
+      - trigger: state
+        entity_id: sensor.wetterwarnung_aktuell
+    conditions:
+      # Der DWD-Dienst ist öfter kurz weg -> dann nichts tun und das Gemeldete behalten
+      - "{{ is_number(states('sensor.wetterwarnung_aktuell')) }}"
+    actions:
+      - variables:
+          farben: {2: orange, 3: rot, 4: violett}
+          gemeldet: "{{ state_attr('sensor.unwetter_gemeldet', 'stand') or {} }}"
+          # höchste Stufe je Warnung, nur ab Stufe 2: {'Glätte': 2, 'Sturmböen': 3}
+          stand: >-
+            {%- set e = 'sensor.wetterwarnung_aktuell' -%}
+            {%- set n = namespace(d={}) -%}
+            {%- for i in range(1, (state_attr(e, 'warning_count') | int(0)) + 1) -%}
+              {%- set name = (state_attr(e, 'warning_' ~ i ~ '_name') or 'Warnung') | capitalize -%}
+              {%- set stufe = state_attr(e, 'warning_' ~ i ~ '_level') | int(1) -%}
+              {%- if stufe >= 2 and stufe > n.d.get(name, 0) %}{% set n.d = dict(n.d, **{name: stufe}) %}{% endif -%}
+            {%- endfor -%}
+            {{ n.d }}
+          neu: >-
+            {%- set n = namespace(l=[]) -%}
+            {%- for name, stufe in stand.items() if stufe > gemeldet.get(name, 0) | int(0) -%}
+              {%- set n.l = n.l + [name] -%}
+            {%- endfor -%}
+            {{ n.l }}
+      - condition: template
+        value_template: "{{ stand != gemeldet }}"
+      - variables:
+          stufe: >-
+            {%- set n = namespace(m=0) -%}
+            {%- for name in neu %}{% set n.m = [n.m, stand[name]] | max %}{% endfor -%}
+            {{ n.m }}
+          titel: >-
+            ⚠️ {{ neu | join(', ') }} ({{ farben.get(stufe, 'violett') }})
+            {%- if neu | select('in', gemeldet) | list | count > 0 %} – Warnung hochgestuft{% endif %}
+          text: >-
+            {%- set e = 'sensor.wetterwarnung_aktuell' -%}
+            {%- set n = namespace(l=[]) -%}
+            {%- for i in range(1, (state_attr(e, 'warning_count') | int(0)) + 1)
+                  if (state_attr(e, 'warning_' ~ i ~ '_name') or 'Warnung') | capitalize in neu
+                     and state_attr(e, 'warning_' ~ i ~ '_level') | int(1) >= 2 -%}
+              {%- set a = 'warning_' ~ i ~ '_' -%}
+              {%- set b = state_attr(e, a ~ 'start') -%}
+              {%- set bis = state_attr(e, a ~ 'end') -%}
+              {%- set n.l = n.l + [(state_attr(e, a ~ 'headline') or state_attr(e, a ~ 'name') or '')
+                    ~ ((' (' ~ as_local(as_datetime(b | string)).strftime('%d.%m. %H:%M') ~ ' bis '
+                        ~ as_local(as_datetime(bis | string)).strftime('%d.%m. %H:%M') ~ ' Uhr)') if b and bis else '')] -%}
+            {%- endfor -%}
+            {{ n.l | unique | join('\n') }}
+            Draußen alles gesichert?
+      # erst merken, wenn die Texte fertig sind
+      - event: unwetter_gemeldet
+        event_data:
+          stand: "{{ stand }}"
+      - condition: template
+        value_template: "{{ neu | count > 0 }}"
+      - action: notify.mobile_app_handy_person1
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            tag: unwetter
+            push:
+              interruption-level: "{{ 'time-sensitive' if stufe >= 3 else 'active' }}"
+      - action: notify.mobile_app_handy_person3
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            tag: unwetter
+            ttl: 0
+            priority: high
+            channel: Unwetter
+            importance: high
+
+  # ---------------------------------------------------------------- Technik
+  - id: homeserver_netzteil_ab
+    alias: Technik – Netzteil vom Homeserver ab
+    description: >-
+      Der Homeserver bekommt seit 1 Minute keinen Strom vom Netzteil: Stecker raus oder Stromausfall.
+      Bei einem Stromausfall im ganzen Haus ist auch das Internet weg, dann kommt erst die Nachricht danach an.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.server_netzteil
+        to: "off"
+        for: "00:01:00"
+    actions:
+      - action: notify.mobile_app_handy_person1
+        continue_on_error: true
+        data:
+          title: 🔌 Homeserver läuft auf Akku
+          message: >-
+            Seit einer Minute kommt kein Strom mehr vom Netzteil (Akku {{ states('sensor.server_akku') | float(0) | round(0) | int }} %).
+            Ist der Server ausgesteckt?
+          data:
+            tag: server_akku
+
+  - id: homeserver_netzteil_wieder_an
+    alias: Technik – Homeserver wieder am Strom
+    description: >-
+      Nach mindestens 1 Minute auf Akku ist das Netzteil wieder da: kurz melden, wie lange der Strom weg war.
+      3 Minuten später, damit nach einem Stromausfall der Router wieder online ist.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.server_netzteil
+        from: "off"
+        to: "on"
+    conditions:
+      - "{{ trigger.to_state.last_changed - trigger.from_state.last_changed >= timedelta(minutes=1) }}"
+    actions:
+      - variables:
+          von: "{{ as_local(trigger.from_state.last_changed).strftime('%H:%M') }}"
+          bis: "{{ as_local(trigger.to_state.last_changed).strftime('%H:%M') }}"
+          minuten: "{{ ((trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds() / 60) | round(0) | int }}"
+      - delay: "00:03:00"
+      - action: notify.mobile_app_handy_person1
+        continue_on_error: true
+        data:
+          title: 🔌 Homeserver hat wieder Strom
+          message: >-
+            Er lief {{ minuten }} {{ 'Minute' if minuten == 1 else 'Minuten' }} auf Akku ({{ von }} bis {{ bis }} Uhr),
+            Akku jetzt {{ states('sensor.server_akku') | float(0) | round(0) | int }} %.
+          data:
+            tag: server_akku
+
+  - id: homeserver_akku_niedrig
+    alias: Technik – Homeserver läuft auf Akku
+    description: >-
+      Fällt der Akku des Homeservers unter 40 %, hängt er wohl nicht mehr am Netzteil
+      (Stecker raus oder Stromausfall). Unter 15 % ein zweiter, dringender Hinweis.
+    mode: single
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.server_akku
+        below: 40
+        id: niedrig
+      - trigger: numeric_state
+        entity_id: sensor.server_akku
+        below: 15
+        id: kritisch
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: "{{ '🔋 Homeserver-Akku fast leer!' if trigger.id == 'kritisch' else '🔌 Homeserver läuft auf Akku' }}"
+          message: >-
+            Der Akku ist bei {{ states('sensor.server_akku') | float | round(0) | int }} %.
+            {{ 'Gleich geht der Server aus – bitte sofort das Netzteil anstecken.' if trigger.id == 'kritisch'
+               else 'Ist das Netzteil ausgesteckt?' }}
+          data:
+            tag: server_akku
+
+  - id: drucker_toner_leer
+    alias: Technik – Toner fast leer
+    description: Eine Tonerfarbe fällt unter 10 % – einmal Bescheid geben, damit rechtzeitig Ersatz da ist.
+    mode: queued
+    triggers:
+      - trigger: numeric_state
+        entity_id:
+          - sensor.drucker_toner_cyan
+          - sensor.drucker_toner_magenta
+          - sensor.drucker_toner_gelb
+          - sensor.drucker_toner_schwarz
+        below: 10
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: 🖨️ Toner fast leer
+          message: >-
+            {{ {'cyan': 'Cyan', 'magenta': 'Magenta', 'gelb': 'Gelb', 'schwarz': 'Schwarz'}[trigger.entity_id.split('_')[-1]] }}
+            ist bei {{ trigger.to_state.state }} %. Zeit, neuen Toner zu bestellen.
+
+  - id: stromzaehler_ueberlast
+    alias: Technik – Überlast am Stromzähler
+    description: Das Messgerät im Zählerschrank meldet Überlast – Hinweis aufs Handy.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.stromzaehler_ueberlast
+        to: "on"
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: ⚡ Überlast am Stromzähler
+          message: >-
+            Gerade werden {{ states('sensor.netzleistung_gesamt') | float(0) | round(0) | int }} W bezogen.
+            Läuft vielleicht zu viel gleichzeitig (Backofen, Wärmepumpe, Klimaanlage …)?
+
+  # Diun meldet jede neue Version einzeln -> sammeln, damit nicht fast täglich eine Nachricht kommt.
+  # Immich und Tailscale sofort: über sie kommt man von außen herein, da zählen Sicherheitslücken am meisten.
+  - id: container_update_merken
+    alias: Technik – Container-Update gemerkt
+    description: Diun hat eine neue Version gefunden. Merken; bei Immich und Tailscale gleich Bescheid geben.
+    mode: queued
+    max: 50
+    triggers:
+      - trigger: webhook
+        webhook_id: !secret diun_webhook
+        allowed_methods: [POST]
+        local_only: true
+    conditions:
+      - "{{ trigger.json is defined and (trigger.json.get('image') or '') != '' }}"
+    actions:
+      - variables:
+          container: "{{ (trigger.json.get('metadata') or {}).get('ctn_names') or trigger.json.image.split('/')[-1].split(':')[0] }}"
+          name: >-
+            {{ {'immich_server': 'Immich', 'immich_machine_learning': 'Immich', 'immich_postgres': 'Immich',
+                'immich_redis': 'Immich', 'immich-public-proxy': 'Immich-Freigabelinks', 'homeassistant': 'Home Assistant',
+                'esphome': 'ESPHome', 'music-assistant': 'Music Assistant', 'jdownloader': 'JDownloader', 'tailscale': 'Tailscale',
+                'airplay': 'AirPlay', 'uptime-kuma': 'Uptime Kuma', 'homepage': 'Homepage', 'adguard': 'AdGuard Home',
+                'jellyfin': 'Jellyfin', 'grafana': 'Grafana', 'influxdb': 'InfluxDB', 'diun': 'Diun'}.get(container, container) }}
+      - event: container_update
+        event_data:
+          name: "{{ name }}"
+      - condition: template
+        value_template: "{{ name in ['Immich', 'Immich-Freigabelinks', 'Tailscale'] }}"
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: "📦 Update für {{ name }}"
+          message: >-
+            Es gibt eine neue Version. Über {{ name }} läuft der Zugang von außen, deshalb am besten bald einspielen
+            (im jeweiligen Ordner: docker compose pull && docker compose up -d).
+          data:
+            tag: "container_update_{{ name }}"
+
+  - id: container_updates_samstag
+    alias: Technik – Container-Updates (Sammel-Nachricht samstags)
+    description: Samstags 10 Uhr alle Updates der Woche in einer Nachricht. Installiert wird nichts von selbst.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "10:00:00"
+        weekday: sat
+    conditions:
+      - "{{ (state_attr('sensor.container_updates', 'liste') or []) | count > 0 }}"
+    actions:
+      - variables:
+          liste: "{{ state_attr('sensor.container_updates', 'liste') | sort }}"
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: "📦 {{ liste | count }} {{ 'Container-Update' if liste | count == 1 else 'Container-Updates' }}"
+          message: >-
+            Neue Versionen für {{ liste | join(', ') }}. Einspielen: im jeweiligen Ordner docker compose pull && docker compose up -d.
+          data:
+            tag: container_updates
+      - event: container_updates_gemeldet
+
+  - id: sensoren_wartung
+    alias: Technik – Batterien und Funksensoren prüfen
+    description: >-
+      Täglich um 18 Uhr prüfen: Batterie eines Sensors unter 15 % oder ein Funksensor liefert keine Werte
+      (nicht erreichbar oder Temperatur und Feuchte seit 24 h völlig unverändert; gesunde Sensoren ändern sich
+      spätestens nach 13 h) -> ein Hinweis mit allen Geräten. Neue Probleme sofort, bekannte nur alle 7 Tage
+      wieder (gemerkt in sensor.sensoren_gemeldet). Rauchmelder haben eine eigene Prüfung.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "18:00:00"
+    # Neuer Klimasensor: überall eintragen in batterien, sensoren, klima und statistic_ids (Temperatur + Feuchte)
+    variables:
+      batterien:
+        sensor.dimmer_wohnzimmer_batterie: Dimmer Wohnzimmer
+        sensor.flur_2_bewegungsmelder_batterie: Bewegungsmelder Flur 2
+        sensor.flur_bewegungsmelder_batterie: Bewegungsmelder Flur
+        sensor.wohnzimmer_batterie: Klima Wohnzimmer
+        sensor.schlafzimmer_batterie: Klima Schlafzimmer
+        sensor.bad_batterie: Klima Bad
+        sensor.person1_wohnzimmer_batterie: Klima Person1
+      sensoren:
+        sensor.wohnzimmer_temperatur: Klima Wohnzimmer
+        sensor.schlafzimmer_temperatur: Klima Schlafzimmer
+        sensor.bad_temperatur: Klima Bad
+        sensor.person1_wohnzimmer_temperatur: Klima Person1
+        binary_sensor.flur_2_bewegung: Bewegungsmelder Flur 2
+        binary_sensor.flur_bewegung: Bewegungsmelder Flur
+      # Fühler, die nach einem HA-Neustart nur ihren alten Wert weiter anzeigen, erkennt man nicht am Zustand
+      klima:
+        wohnzimmer: Klima Wohnzimmer
+        schlafzimmer: Klima Schlafzimmer
+        bad: Klima Bad
+        person1_wohnzimmer: Klima Person1
+    actions:
+      - action: recorder.get_statistics
+        data:
+          start_time: "{{ (now() - timedelta(hours=25)).isoformat() }}"
+          statistic_ids:
+            - sensor.wohnzimmer_temperatur
+            - sensor.wohnzimmer_luftfeuchtigkeit
+            - sensor.schlafzimmer_temperatur
+            - sensor.schlafzimmer_luftfeuchtigkeit
+            - sensor.bad_temperatur
+            - sensor.bad_luftfeuchtigkeit
+            - sensor.person1_wohnzimmer_temperatur
+            - sensor.person1_wohnzimmer_luftfeuchtigkeit
+          period: hour
+          types:
+            - mean
+        response_variable: verlauf
+      - variables:
+          probleme: >-
+            {%- set n = namespace(t=[]) -%}
+            {%- for e, name in batterien.items() if is_number(states(e)) and states(e) | float < 15 -%}
+              {%- set n.t = n.t + [name ~ ': Batterie ' ~ (states(e) | float | round(0) | int) ~ ' %'] -%}
+            {%- endfor -%}
+            {%- for e, name in sensoren.items() if states(e) in ['unavailable', 'unknown'] -%}
+              {%- set n.t = n.t + [name ~ ': nicht erreichbar'] -%}
+            {%- endfor -%}
+            {%- for r, name in klima.items() if is_number(states('sensor.' ~ r ~ '_temperatur')) -%}
+              {%- set w = verlauf.statistics.get('sensor.' ~ r ~ '_temperatur', []) | map(attribute='mean') | list -%}
+              {%- set f = verlauf.statistics.get('sensor.' ~ r ~ '_luftfeuchtigkeit', []) | map(attribute='mean') | list -%}
+              {%- if w | count >= 20 and w | unique | list | count == 1 and f | unique | list | count <= 1 -%}
+                {%- set n.t = n.t + [name ~ ': seit über 24 h keine neuen Werte'] -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {{ n.t }}
+      # "Klima Bad: nicht erreichbar" -> zuletzt gemeldet am; Einträge verfallen nach 7 Tagen
+      - variables:
+          gemeldet: >-
+            {%- set n = namespace(d={}) -%}
+            {%- for k, tag in (state_attr('sensor.sensoren_gemeldet', 'stand') or {}).items()
+                  if (now().date() - strptime(tag, '%Y-%m-%d').date()).days < 7 -%}
+              {%- set n.d = dict(n.d, **{k: tag}) -%}
+            {%- endfor -%}
+            {{ n.d }}
+          # ohne Prozentzahl, sonst wäre jeder verlorene Prozentpunkt ein neues Problem
+          schluessel: "{{ probleme | map('regex_replace', ' \\d+ %$', '') | list }}"
+      - condition: template
+        value_template: "{{ schluessel | reject('in', gemeldet) | list | count > 0 }}"
+      - event: sensoren_gemeldet
+        event_data:
+          stand: "{{ dict(gemeldet, **dict.fromkeys(schluessel, now().strftime('%Y-%m-%d'))) }}"
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: 🔋 Sensoren prüfen
+          message: "{{ probleme | join('\n') }}"
+          data:
+            tag: sensoren_wartung

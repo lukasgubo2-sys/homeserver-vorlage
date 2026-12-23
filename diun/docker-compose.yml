@@ -1,0 +1,31 @@
+# Diun: schaut einmal am Tag nach, ob es für die laufenden Container neue Versionen gibt, und sagt es Home Assistant
+# (Webhook). Dort sammelt automationen.yaml die Meldungen und schickt samstags EINE Nachricht; Immich und Tailscale
+# sofort. Diun installiert nichts selbst. https://crazymax.dev/diun/
+services:
+  diun:
+    container_name: diun
+    image: crazymax/diun:latest
+    restart: unless-stopped
+    command: serve
+    mem_limit: 128m
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      TZ: Europe/Berlin
+      LOG_LEVEL: info
+      DIUN_WATCH_SCHEDULE: "0 9 * * *"        # täglich 9 Uhr, samstags 10 Uhr geht die Sammel-Nachricht raus
+      DIUN_WATCH_WORKERS: 4
+      DIUN_PROVIDERS_DOCKER: "true"
+      DIUN_PROVIDERS_DOCKER_WATCHBYDEFAULT: "true"   # alle Container; Ausnahme: Label diun.enable=false
+      DIUN_PROVIDERS_FILE_FILENAME: /images.yml
+      DIUN_NOTIF_WEBHOOK_ENDPOINT: http://__SERVER_IP__:8123/api/webhook/${WEBHOOK_TOKEN}
+      DIUN_NOTIF_WEBHOOK_METHOD: POST
+      DIUN_NOTIF_WEBHOOK_HEADERS_CONTENT-TYPE: application/json
+    security_opt:
+      - label=disable
+    volumes:
+      - ./data:/data
+      - ./images.yml:/images.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro

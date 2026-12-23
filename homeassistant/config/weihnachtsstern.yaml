@@ -1,0 +1,98 @@
+# Weihnachtsstern (smarte Steckdose, __STERN_IP__, switch.steckdose_weihnachtsstern).
+# Automatik = Zeitplan IN der Steckdose (Shelly-Zeitplan, z. B. täglich 16:30 an, 21:30 aus). Er läuft auch,
+# wenn Home Assistant aus ist. HA liest ihn nur aus (sensor.weihnachtsstern_zeitplan), ändern in der App der Steckdose
+# oder im Web-UI der Steckdose.
+#
+# Von Hand (Display-Seite Licht, Taste "Stern"; script.weihnachtsstern_umschalten): an für höchstens 4 Stunden
+# (timer.weihnachtsstern). Läuft der Timer ab, während die Automatik ihn ohnehin an hätte (16:30–21:30),
+# bleibt er an, bis der Zeitplan ihn ausschaltet. Sonst schaltet HA ihn aus.
+
+rest:
+  - resource: http://__STERN_IP__/rpc/Schedule.List
+    scan_interval: 3600
+    timeout: 10
+    sensor:
+      - name: Weihnachtsstern Zeitplan
+        unique_id: weihnachtsstern_zeitplan
+        icon: mdi:calendar-clock
+        # "an-aus", z. B. "16:30-21:30" (erster aktiver Ein- und Aus-Job); leer = kein Zeitplan
+        value_template: >-
+          {%- set ns = namespace(an='', aus='') -%}
+          {%- for j in value_json.jobs | default([]) if j.enable -%}
+            {%- set t = j.timespec.split(' ') -%}
+            {%- set hhmm = '%02d:%02d' | format(t[2] | int(0), t[1] | int(0)) -%}
+            {%- for c in j.calls if c.method | lower == 'switch.set' -%}
+              {%- if c.params.on and not ns.an %}{% set ns.an = hhmm %}{% elif not c.params.on and not ns.aus %}{% set ns.aus = hhmm %}{% endif -%}
+            {%- endfor -%}
+          {%- endfor -%}
+          {{ ns.an ~ '-' ~ ns.aus if ns.an and ns.aus else '' }}
+
+timer:
+  weihnachtsstern:
+    name: Weihnachtsstern – von Hand an
+    duration: "04:00:00"
+    restore: true
+    icon: mdi:star-four-points
+
+template:
+  - binary_sensor:
+      # liegt jetzt im Zeitfenster der Steckdosen-Automatik?
+      - name: Weihnachtsstern Automatik-Zeit
+        unique_id: weihnachtsstern_automatik_zeit
+        icon: mdi:calendar-star
+        state: >-
+          {%- set z = states('sensor.weihnachtsstern_zeitplan') -%}
+          {%- if '-' in z and z | length == 11 -%}
+            {%- set jetzt = now().strftime('%H:%M') -%}
+            {%- set an, aus = z.split('-') -%}
+            {{ (an <= jetzt < aus) if an < aus else (jetzt >= an or jetzt < aus) }}
+          {%- else -%} false {%- endif -%}
+
+script:
+  weihnachtsstern_umschalten:
+    alias: Weihnachtsstern an/aus (von Hand höchstens 4 h)
+    icon: mdi:star-four-points
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.steckdose_weihnachtsstern
+            state: "on"
+        then:
+          - action: switch.turn_off
+            target: {entity_id: switch.steckdose_weihnachtsstern}
+          - action: timer.cancel
+            target: {entity_id: timer.weihnachtsstern}
+        else:
+          - action: switch.turn_on
+            target: {entity_id: switch.steckdose_weihnachtsstern}
+          - action: timer.start
+            target: {entity_id: timer.weihnachtsstern}
+
+automation:
+  - id: weihnachtsstern_timer_ende
+    alias: Weihnachtsstern – nach 4 Stunden von Hand wieder aus (außer in der Automatik-Zeit)
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data: {entity_id: timer.weihnachtsstern}
+    conditions:
+      - condition: state
+        entity_id: binary_sensor.weihnachtsstern_automatik_zeit
+        state: "off"
+    actions:
+      - action: switch.turn_off
+        target: {entity_id: switch.steckdose_weihnachtsstern}
+
+  # Wird er anders ausgeschaltet (Zeitplan, Taste am Gerät, Dashboard), ist der Timer hinfällig
+  - id: weihnachtsstern_timer_abbrechen
+    alias: Weihnachtsstern – Timer beenden, wenn er aus ist
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: switch.steckdose_weihnachtsstern
+        to: "off"
+    actions:
+      - action: timer.cancel
+        target: {entity_id: timer.weihnachtsstern}

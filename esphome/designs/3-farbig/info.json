@@ -1,0 +1,7 @@
+{
+  "titel": "Farbig",
+  "stand": "3. Generation",
+  "text": "Die dritte Generation: Leiste links, große Schrift (Rubik), je Thema eine volle Farbe.",
+  "taste": [544, 402, 248, 70],
+  "farben": {"fenster": "0x22242C", "taste": "0x363945", "text": "0xF6F7FA", "blass": "0xB9BECB", "akzent": "0xF6F7FA", "auf_akzent": "0x0D0E12"}
+}

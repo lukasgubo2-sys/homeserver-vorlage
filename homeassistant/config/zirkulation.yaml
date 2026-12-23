@@ -1,0 +1,92 @@
+# Warmwasser-Zirkulationspumpe: ein WLAN-Relais (RPC-Schnittstelle wie bei Shelly) schaltet die Pumpe.
+# Display (Seite "heizung", Feld Warmwasser) und Dashboard starten sie für 15 Minuten.
+# Die 15 Minuten zählt das Relais selbst (Switch.Set mit toggle_after) – es schaltet also auch dann ab,
+# wenn Home Assistant oder das WLAN in der Zeit ausfällt. Der Timer hier ist nur für die Restzeit-Anzeige
+# und als zweite Sicherung. Schaltet jemand das Relais anders ein (App), gibt es keinen Timer.
+
+rest_command:
+  zirkulationspumpe_an:
+    # Adresse aus der Shelly-Integration (folgt einer neuen IP), damit keine IP fest drinsteht
+    url: "{{ basis }}/rpc/Switch.Set?id=0&on=true&toggle_after={{ sekunden }}"
+    method: get
+    timeout: 20
+
+timer:
+  zirkulationspumpe:
+    name: Zirkulationspumpe – Laufzeit
+    duration: "00:15:00"
+    restore: true
+    icon: mdi:pump
+
+script:
+  zirkulationspumpe_taste:
+    alias: Zirkulationspumpe 15 Minuten an / aus
+    description: Läuft sie, wird sie ausgeschaltet, sonst läuft sie 15 Minuten.
+    icon: mdi:pump
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.zirkulationspumpe
+            state: "on"
+        then:
+          - action: switch.turn_off
+            target: {entity_id: switch.zirkulationspumpe}
+          - action: timer.cancel
+            target: {entity_id: timer.zirkulationspumpe}
+        else:
+          - variables:
+              basis: "{{ device_attr(device_id('switch.zirkulationspumpe'), 'configuration_url') or '' }}"
+          # Bei schwachem WLAN: bis zu 3 Versuche. Kein normales switch.turn_on als Ersatz,
+          # weil ein Einschalten ohne toggle_after den Abschalt-Timer im Relais löschen würde.
+          - repeat:
+              sequence:
+                - action: rest_command.zirkulationspumpe_an
+                  data:
+                    basis: "{{ basis }}"
+                    sekunden: 900
+                  response_variable: antwort
+                  continue_on_error: true
+                - if:
+                    - condition: template
+                      value_template: "{{ antwort is not defined or antwort.status is not defined or antwort.status != 200 }}"
+                  then:
+                    - delay: 3
+              until:
+                - condition: template
+                  value_template: >-
+                    {{ (antwort is defined and antwort.status is defined and antwort.status == 200)
+                       or is_state('switch.zirkulationspumpe', 'on') or repeat.index >= 3 }}
+          # Läuft der HA-Timer, schaltet HA nach 15 min auf jeden Fall noch einmal ab (falls das Relais den Befehl
+          # nur halb bekommen hat)
+          - action: timer.start
+            target: {entity_id: timer.zirkulationspumpe}
+
+automation:
+  - id: zirkulationspumpe_timer_ende
+    alias: Zirkulationspumpe – nach 15 Minuten aus (Sicherung, das Relais schaltet selbst ab)
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data: {entity_id: timer.zirkulationspumpe}
+    actions:
+      - action: switch.turn_off
+        target: {entity_id: switch.zirkulationspumpe}
+        # ist das Relais gerade kurz weg, hat es sich ohnehin selbst abgeschaltet (toggle_after)
+        continue_on_error: true
+
+  - id: zirkulationspumpe_timer_abbrechen
+    alias: Zirkulationspumpe – Timer beenden, wenn sie aus ist
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: switch.zirkulationspumpe
+        to: "off"
+    conditions:
+      - condition: state
+        entity_id: timer.zirkulationspumpe
+        state: "active"
+    actions:
+      - action: timer.cancel
+        target: {entity_id: timer.zirkulationspumpe}

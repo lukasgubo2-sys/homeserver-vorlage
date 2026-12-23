@@ -1,0 +1,50 @@
+# JDownloader 2 mit Weboberfläche im Browser: http://__SERVER_IP__:5800
+# Downloads landen in ~/medien/downloads; der Sortierer verschiebt fertige Filme/Serien/Anime
+# automatisch nach ~/medien/filme|serien|anime und lässt Jellyfin neu einlesen –
+# vorher prüft er sie mit ClamAV auf Viren (Funde werden gelöscht und aufs Handy gemeldet).
+services:
+  jdownloader:
+    container_name: jdownloader
+    image: jlesage/jdownloader-2:latest
+    restart: unless-stopped
+    logging: &log
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "5800:5800"          # Weboberfläche (noVNC)
+    environment:
+      USER_ID: 1000
+      GROUP_ID: 1000
+      TZ: Europe/Berlin
+      KEEP_APP_RUNNING: 1    # JDownloader nach Update/Absturz selbst neu starten
+      JDOWNLOADER_MAX_MEM: 768M   # Server hat nur 8 GB RAM
+      DARK_MODE: 1
+    security_opt:
+      - label=disable
+    volumes:
+      - ./config:/config     # Einstellungen, Linkliste, ggf. MyJDownloader-Anmeldung (nicht im Repo)
+      - ${HOME}/medien/downloads:/output
+
+  sortierer:
+    container_name: jdownloader-sortierer
+    build: ./sortierer        # Python + ClamAV-Virenscanner
+    image: jdownloader-sortierer
+    labels:
+      diun.enable: "false"    # selbst gebaut, dafür gibt es keine Updates zum Nachschauen
+    restart: unless-stopped
+    logging: *log
+    network_mode: host       # erreicht Jellyfin unter 127.0.0.1:8096
+    user: "1000:1000"
+    env_file: .env           # JELLYFIN_KEY, HA_TOKEN (nicht im Repo, Vorlage .env.example)
+    environment:
+      TZ: Europe/Berlin
+      PYTHONUNBUFFERED: 1
+      RUHE: 300              # Sekunden ohne Änderung, bevor ein Paket als fertig gilt
+    security_opt:
+      - label=disable
+    # ganz ~/medien in EINEM Mount, damit Verschieben ein schnelles Umbenennen bleibt
+    volumes:
+      - ${HOME}/medien:/medien
+      - ./sortierer:/app:ro
+      - ./clamdb:/clamdb       # Virensignaturen (~300 MB, nicht im Repo)

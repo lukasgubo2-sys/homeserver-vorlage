@@ -1,0 +1,7 @@
+[Unit]
+Description=Lebenszeichen an ntfy.sh (Meldung, wenn der Homeserver ausfällt)
+
+[Service]
+Type=oneshot
+ExecStart=%h/homeserver/uptime-kuma/tools/lebenszeichen.sh
+TimeoutStartSec=3min

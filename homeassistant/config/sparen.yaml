@@ -1,0 +1,261 @@
+# Sparen (Schritt 5 des KI-Assistenten, siehe ki-assistent/README.md).
+# Die Wärmepumpe wird nie geschaltet – zu ihr gibt es nur Hinweise für Person3 (im Wochenbericht).
+#
+# 1. Wochenbericht: montags 19:05 an Person3 + Person1. Text kommt fertig aus energie_bericht.py --format woche (ohne KI,
+#    feste Sätze, geht auch wenn der KI-Rechner aus ist): Woche gegen Vorwoche, Wärmepumpe auf die Außentemperatur
+#    umgerechnet (Heizgradtage), Hinweis z. B. nach Änderungen an der Heizung.
+# 2. Klima Person1 – unterwegs-Wächter: heizt die Anlage, während Person1 weg ist, 30 min deutlich über dem Ziel
+#    „unterwegs“, kommt eine Nachricht mit Taste „Ausschalten“. Sicherheitsnetz zu person1_weg_zimmer_aus
+#    (automationen.yaml) und der Klima-Automatik.
+# 3. Grundlast-Wächter: morgens 07:30, wenn die Grundlast der Nacht (2–5 Uhr, ohne Wärmepumpe/Klima) deutlich über
+#    dem Normalwert (Median der letzten Nächte) liegt → Nachricht an Person1, mit Anteil Schreibtisch.
+# 4. Grundlast finden: „Phase A unbekannt“ (Phase A minus gemessene Geräte) + Merker zum Vergleichen,
+#    Anleitung in Zuhause → Energie → „Grundlast finden“ und im README.
+
+input_boolean:
+  wochenbericht_handy:
+    name: Wochenbericht ans Handy (Mo 19:05, Person3 + Person1)
+    icon: mdi:calendar-week
+
+input_number:
+  grundlast_warnabstand:
+    name: Grundlast-Wächter – Abstand zum Normalwert
+    icon: mdi:power-sleep
+    min: 30
+    max: 500
+    step: 10
+    unit_of_measurement: W
+    mode: box
+  grundlast_merker:
+    name: Grundlast finden – gemerkter Wert
+    icon: mdi:bookmark-outline
+    min: -1000
+    max: 5000
+    step: 1
+    unit_of_measurement: W
+    mode: box
+
+shell_command:
+  wochenbericht_daten: >-
+    python3 /ki-tools/energie_bericht.py --tage 14 --format woche --preis {{ preis }}
+    --token-datei /config/.influx-lesetoken
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: wochenbericht_fertig
+    sensor:
+      - name: Wochenbericht
+        unique_id: wochenbericht
+        icon: mdi:calendar-week
+        state: "{{ trigger.event.data.woche }}"
+        attributes:
+          text: "{{ trigger.event.data.text }}"
+          erstellt: "{{ now().isoformat() }}"
+  - sensor:
+      # Was auf Phase A läuft, ohne die gemessenen Steckdosen (Schreibtisch, Waschmaschine, Weihnachtsstern).
+      # Achtung: Kühlschränke takten, deshalb immer über einige Minuten vergleichen.
+      - name: Phase A unbekannt
+        unique_id: phase_a_unbekannt
+        icon: mdi:help-circle-outline
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.strom_phase_a_leistung')) }}"
+        state: >-
+          {{ (states('sensor.strom_phase_a_leistung') | float
+              - states('sensor.steckdose_schreibtisch_leistung') | float(0)
+              - states('sensor.waschmaschine_leistung') | float(0)
+              - states('sensor.steckdose_weihnachtsstern_leistung') | float(0)) | round(0) }}
+      - name: Grundlast finden Unterschied
+        unique_id: grundlast_finden_unterschied
+        icon: mdi:delta
+        device_class: power
+        unit_of_measurement: W
+        availability: "{{ is_number(states('sensor.phase_a_unbekannt')) }}"
+        state: "{{ (states('sensor.phase_a_unbekannt') | float - states('input_number.grundlast_merker') | float(0)) | round(0) }}"
+
+# Grundlast der letzten Nacht (2–5 Uhr, Stundenstatistik) gegen den Median der Nächte davor (bis 16 Tage).
+# Attribute: naechte (wie viele Vergleichsnächte), normal, pc (Schreibtisch in derselben Zeit).
+sql:
+  - name: Grundlast nachts Vergleich
+    unique_id: grundlast_nachts_vergleich
+    icon: mdi:power-sleep
+    unit_of_measurement: W
+    device_class: power
+    column: w
+    query: >-
+      WITH n AS (
+        SELECT m.statistic_id AS sid, date(s.start_ts, 'unixepoch', 'localtime') AS tag, AVG(s.mean) AS w, COUNT(*) AS c
+        FROM statistics s JOIN statistics_meta m ON s.metadata_id = m.id
+        WHERE m.statistic_id IN ('sensor.haus_verbrauch_ohne_heizung', 'sensor.steckdose_schreibtisch_leistung')
+          AND s.start_ts >= CAST(strftime('%s', 'now', '-16 days') AS REAL)
+          AND CAST(strftime('%H', s.start_ts, 'unixepoch', 'localtime') AS INTEGER) BETWEEN 2 AND 4
+        GROUP BY sid, tag HAVING c = 3
+      ),
+      vor AS (SELECT w FROM n WHERE sid = 'sensor.haus_verbrauch_ohne_heizung' AND tag < date('now', 'localtime') ORDER BY w)
+      SELECT
+        (SELECT ROUND(w) FROM n WHERE sid = 'sensor.haus_verbrauch_ohne_heizung' AND tag = date('now', 'localtime')) AS w,
+        (SELECT COUNT(*) FROM vor) AS naechte,
+        (SELECT ROUND(w) FROM vor LIMIT 1 OFFSET (SELECT COUNT(*) FROM vor) / 2) AS normal,
+        (SELECT ROUND(w) FROM n WHERE sid = 'sensor.steckdose_schreibtisch_leistung' AND tag = date('now', 'localtime')) AS pc
+
+script:
+  wochenbericht_erstellen:
+    alias: Wochenbericht erstellen
+    icon: mdi:calendar-week
+    description: Woche gegen Vorwoche (letzte 7 Tage bis gestern), fertiger Text ohne KI.
+    mode: single
+    sequence:
+      - action: shell_command.wochenbericht_daten
+        data:
+          preis: "{{ states('input_number.strompreis') | float(0.265) }}"
+        response_variable: daten
+      - if: "{{ daten.returncode != 0 or daten.stdout | length < 100 or daten.stdout.startswith('Für den Wochenbericht fehlen') }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: sparen.wochenbericht
+              message: "Wochenbericht fehlgeschlagen: {{ daten.stdout[:200] }} {{ (daten.stderr | default(''))[-200:] }}"
+          - stop: keine Daten
+            error: true
+      - event: wochenbericht_fertig
+        event_data:
+          woche: "{{ (now() - timedelta(days=7)).strftime('%d.%m.') }}–{{ (now() - timedelta(days=1)).strftime('%d.%m.') }}"
+          text: "{{ daten.stdout | trim }}"
+
+  wochenbericht_senden:
+    alias: Wochenbericht ans Handy senden
+    icon: mdi:cellphone-message
+    mode: single
+    sequence:
+      - variables:
+          titel: "Wochenbericht {{ states('sensor.wochenbericht') }}"
+          text: "{{ state_attr('sensor.wochenbericht', 'text') }}"
+      - action: notify.mobile_app_handy_person3
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            clickAction: /dashboard-zuhause/person3
+            tag: wochenbericht
+      - action: notify.mobile_app_handy_person1
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            url: /dashboard-zuhause/ki
+
+  grundlast_merken:
+    alias: Grundlast finden – jetzt merken
+    icon: mdi:bookmark-plus-outline
+    mode: single
+    sequence:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.grundlast_merker
+        data:
+          value: "{{ states('sensor.phase_a_unbekannt') | float(0) }}"
+
+automation:
+  - id: wochenbericht_montag
+    alias: Wochenbericht montags
+    description: Montags 19:05 Woche gegen Vorwoche an Person3 und Person1 (5 min nach dem täglichen KI-Bericht).
+    mode: single
+    triggers:
+      - trigger: time
+        at: "19:05:00"
+    conditions:
+      - condition: time
+        weekday: mon
+    actions:
+      - action: script.wochenbericht_erstellen
+      - if:
+          - condition: state
+            entity_id: input_boolean.wochenbericht_handy
+            state: "on"
+        then:
+          - action: script.wochenbericht_senden
+
+  - id: klima_person1_unterwegs_waechter
+    alias: Klima Person1 – heizt, obwohl Person1 weg ist
+    description: >-
+      Person1 ist unterwegs und die Klimaanlage heizt 30 min mit über 150 W, obwohl das Zimmer schon 1,5 K über dem Ziel
+      „unterwegs“ ist → Nachricht mit Taste „Ausschalten“. Höchstens einmal je Abwesenheit. Schaltet nicht selbst.
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: >-
+          {{ is_state('binary_sensor.person1_unterwegs', 'on')
+             and states('sensor.klimaanlage_person1_leistung') | float(0) > 150
+             and states('sensor.person1_wohnzimmer_temperatur') | float(0)
+                 >= states('input_number.klima_person1_ziel_weg') | float(16.5) + 1.5 }}
+        for: "00:30:00"
+    conditions:
+      - >-
+        {{ this.attributes.last_triggered is none
+           or this.attributes.last_triggered < states.binary_sensor.person1_unterwegs.last_changed }}
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Klimaanlage heizt, obwohl du weg bist
+          message: >-
+            Dein Zimmer hat {{ states('sensor.person1_wohnzimmer_temperatur') | float | round(1) | string | replace('.', ',') }} °C
+            (Ziel unterwegs {{ states('input_number.klima_person1_ziel_weg') | float | string | replace('.', ',') }} °C),
+            die Anlage zieht {{ states('sensor.klimaanlage_person1_leistung') | float | round(0) | int }} W
+            (≈ {{ '%.2f' | format(states('sensor.klimaanlage_person1_leistung') | float / 1000 * states('input_number.strompreis') | float(0.265)) | replace('.', ',') }} € pro Stunde).
+          data:
+            tag: klima_unterwegs
+            actions:
+              - action: KLIMA_UNTERWEGS_AUS
+                title: Ausschalten
+              - action: KLIMA_UNTERWEGS_LASSEN
+                title: Laufen lassen
+
+  - id: klima_person1_unterwegs_aus
+    alias: Klima Person1 – unterwegs ausschalten (Taste in der Nachricht)
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: KLIMA_UNTERWEGS_AUS
+    actions:
+      - action: climate.turn_off
+        target:
+          entity_id: climate.klimaanlage_person1
+
+  - id: grundlast_waechter
+    alias: Grundlast nachts zu hoch
+    description: >-
+      Morgens 07:30: Grundlast der Nacht (2–5 Uhr, ohne Wärmepumpe/Klima) liegt mehr als der Abstand über dem Normalwert
+      (Median der Nächte davor; solange es weniger als 3 sind: 230 W aus der Analyse) → Nachricht an Person1.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "07:30:00"
+    variables:
+      w: "{{ states('sensor.grundlast_nachts_vergleich') | float(0) }}"
+      normal: >-
+        {{ state_attr('sensor.grundlast_nachts_vergleich', 'normal') | float(230)
+           if state_attr('sensor.grundlast_nachts_vergleich', 'naechte') | int(0) >= 3 else 230 }}
+      pc: "{{ state_attr('sensor.grundlast_nachts_vergleich', 'pc') | float(0) }}"
+      mehr: "{{ (w - normal) | round(0) }}"
+    conditions:
+      - "{{ is_number(states('sensor.grundlast_nachts_vergleich')) }}"
+      - "{{ mehr > states('input_number.grundlast_warnabstand') | float(80) }}"
+    actions:
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Nachts liefen {{ mehr | int }} W mehr als sonst
+          message: >-
+            Grundlast 2–5 Uhr: {{ w | int }} W statt üblich {{ normal | int }} W
+            (≈ {{ (mehr * 8.76 * states('input_number.strompreis') | float(0.265)) | round(0) | int }} € im Jahr, wenn es so bleibt).
+            {% if pc >= 0.6 * mehr %}Das meiste war dein Schreibtisch ({{ pc | int }} W) – lief der PC?
+            {%- else %}Dein Schreibtisch: {{ pc | int }} W. Der Rest ist ein anderes Gerät – Zuhause → Energie → Grundlast finden.{% endif %}
+          data:
+            url: /dashboard-zuhause/energie
+            tag: grundlast

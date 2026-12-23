@@ -1,0 +1,77 @@
+{# Funk-Sensoren, die sich regelmäßig melden müssen (Hinweis "… meldet sich nicht").
+   [Anzeigename, Entitäten (die jüngste Meldung zählt), Stunden ohne Meldung bis zum Hinweis]
+   Grenzen aus den beobachteten Meldeabständen:
+   - Zigbee-Klimasensoren (ZHA) melden alle 2–15 min, 95 % der Abstände unter 30 min.
+     Der Bad-Sensor hatte Aussetzer von 3–13 h (schwacher Empfang) -> 2 h.
+   - WLAN-Klimasensoren mit Batterie melden nur bei Änderung, in kalten Räumen
+     bis 40 h nichts -> 48 h.
+   - Steckdosen melden ständig; dort zählt "nicht erreichbar" länger als 30 min. #}
+{% set FUNKSENSOREN = [
+  ['Klima Bad', ['sensor.bad_temperatur', 'sensor.bad_luftfeuchtigkeit'], 2],
+  ['Klima Person1 Bett', ['sensor.person1_bett_temperatur', 'sensor.person1_bett_luftfeuchtigkeit'], 2],
+  ['Klima Person1 Wohnzimmer', ['sensor.person1_wohnzimmer_temperatur', 'sensor.person1_wohnzimmer_luftfeuchtigkeit'], 3],
+  ['Klima Wohnzimmer', ['sensor.wohnzimmer_temperatur', 'sensor.wohnzimmer_luftfeuchtigkeit'], 12],
+  ['Klima Schlafzimmer', ['sensor.schlafzimmer_temperatur', 'sensor.schlafzimmer_luftfeuchtigkeit'], 48],
+] %}
+{% set STECKDOSEN = [
+  ['Steckdose Waschmaschine', 'switch.waschmaschine'],
+  ['Steckdose Schreibtisch', 'switch.steckdose_schreibtisch'],
+  ['Steckdose Weihnachtsstern', 'switch.steckdose_weihnachtsstern'],
+] %}
+
+{# Letzte Meldung (datetime) einer Sensor-Gruppe, none wenn nie #}
+{% macro _zuletzt(ents) -%}
+{%- set n = namespace(z=none) -%}
+{%- for e in ents if states[e] is not none and states(e) not in ['unknown', 'unavailable'] -%}
+  {%- set z = states[e].last_reported -%}
+  {%- if n.z is none or z > n.z %}{% set n.z = z %}{% endif -%}
+{%- endfor -%}
+{{ n.z.isoformat() if n.z is not none else '' }}
+{%- endmacro %}
+
+{# Hinweise, gleichartige gebündelt; '' wenn alles meldet.
+   Einer:   "Klima Bad meldet sich nicht (seit 13:27 Uhr)"
+   Mehrere: "2 Klimasensoren melden sich nicht: Bad (seit 13:27 Uhr), Person1 Bett (seit 18.12. 22:10)"
+   Das Display trennt bei ": " in Überschrift und Details. #}
+{% macro _seit(z) -%}
+{%- set lz = as_local(z) -%}
+{{ lz.strftime('%H:%M') ~ ' Uhr' if lz.date() == now().date() else lz.strftime('%d.%m. %H:%M') }}
+{%- endmacro %}
+{% macro _gruppe(liste, einzahl, mehrzahl, vorsilbe) -%}
+{%- if liste | length == 1 -%}
+  {{ liste[0][0] }} meldet sich nicht{{ (' (seit ' ~ liste[0][1] ~ ')') if liste[0][1] }}
+{%- elif liste | length > 1 -%}
+  {%- set n = namespace(t=[]) -%}
+  {%- for name, seit in liste -%}
+    {%- set n.t = n.t + [(name | replace(vorsilbe, '', 1)) ~ ((' (seit ' ~ seit ~ ')') if seit)] -%}
+  {%- endfor -%}
+  {{ liste | length }} {{ mehrzahl }} melden sich nicht: {{ n.t | join(', ') }}
+{%- endif -%}
+{%- endmacro %}
+{% macro probleme() -%}
+{%- set k = namespace(l=[]) -%}
+{%- for name, ents, stunden in FUNKSENSOREN -%}
+  {%- set z = _zuletzt(ents) | as_datetime -%}
+  {%- if z is none -%}
+    {%- set k.l = k.l + [[name, '']] -%}
+  {%- elif now() - z > timedelta(hours=stunden) -%}
+    {%- set k.l = k.l + [[name, _seit(z)]] -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- set s = namespace(l=[]) -%}
+{%- for name, e in STECKDOSEN if is_state(e, 'unavailable') and now() - states[e].last_changed > timedelta(minutes=30) -%}
+  {%- set s.l = s.l + [[name, _seit(states[e].last_changed)]] -%}
+{%- endfor -%}
+{{ [_gruppe(k.l, 'Klimasensor', 'Klimasensoren', 'Klima '), _gruppe(s.l, 'Steckdose', 'Steckdosen', 'Steckdose ')] | reject('eq', '') | join('|') }}
+{%- endmacro %}
+
+{# Übersicht für das Dashboard: "Name;HH:MM;ok|Name;…;weg" #}
+{% macro uebersicht() -%}
+{%- set n = namespace(t=[]) -%}
+{%- for name, ents, stunden in FUNKSENSOREN -%}
+  {%- set z = _zuletzt(ents) | as_datetime -%}
+  {%- set ok = z is not none and now() - z <= timedelta(hours=stunden) -%}
+  {%- set n.t = n.t + [name ~ ';' ~ (as_local(z).strftime('%d.%m. %H:%M') if z is not none else '–') ~ ';' ~ stunden ~ ';' ~ ('ok' if ok else 'weg')] -%}
+{%- endfor -%}
+{{ n.t | join('|') }}
+{%- endmacro %}

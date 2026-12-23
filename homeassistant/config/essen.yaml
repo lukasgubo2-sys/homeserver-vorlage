@@ -1,0 +1,409 @@
+# Essensplan Mo–So (Sa Sparessen, So Sonntagsessen) + Einkaufsliste
+# Planer: essen/essensplan.py (Regeln siehe dort), Gerichte: essen/gerichte.yaml, Zustand: essen/plan.json (nicht im Repo).
+# - Diese und nächste Woche werden jede Nacht aufgefüllt, wo noch nichts steht (feste/getauschte Tage bleiben).
+# - Fleisch/Veggie: abwechselnd 2×/3× Fleisch (gerade KW 2×, ungerade KW 3×) oder fest 2× bzw. 3×.
+# - Einkaufsliste wird aus den Gerichten der Woche berechnet (laufende Woche: nur Tage ab heute);
+#   "Ans Handy" schreibt sie in die Bring!-Liste (falls die Integration eingerichtet ist, Push an alle Mitglieder),
+#   sonst in die HA-Einkaufsliste (todo.einkaufsliste) + Mitteilung an essen_empfaenger.
+# - Anzeige: sensor.display_essen (Display-Seite "Essen", Dashboard Zuhause → Essen).
+
+input_select:
+  essen_fleisch:
+    name: Essen – Fleisch pro Woche
+    icon: mdi:food-steak
+    options: ["Abwechselnd 2× / 3×", "Immer 2×", "Immer 3×"]
+  essen_neues:
+    name: Essen – Neues ausprobieren
+    icon: mdi:new-box
+    options: ["Alle 2 Wochen", "Jede Woche", "Nie"]
+  essen_liste_tag:
+    name: Essen – Einkaufsliste automatisch schicken
+    icon: mdi:cart-arrow-right
+    options: ["Aus", "Freitag", "Samstag", "Sonntag", "Montag"]
+  essen_empfaenger:
+    name: Essen – Einkaufsliste an
+    icon: mdi:cellphone-message
+    options: ["Person1", "Person2", "Person1 und Person2"]
+  essen_gericht:
+    name: Essen – Gericht wählen
+    icon: mdi:silverware-fork-knife
+    options: ["–"]   # wird beim Start aus gerichte.yaml gefüllt
+  essen_reste_weg:
+    name: Essen – Reste, dafür fällt weg
+    icon: mdi:skip-next
+    options: ["–"]   # Tage ab input_datetime.essen_tag bis Freitag (Automation essen_reste_auswahl)
+
+input_number:
+  essen_personen:
+    name: Essen – Personen
+    icon: mdi:account-group
+    min: 1
+    max: 10
+    step: 1
+    mode: box
+
+input_datetime:
+  essen_liste_zeit:
+    name: Essen – Einkaufsliste schicken um
+    has_date: false
+    has_time: true
+  essen_tag:
+    name: Essen – Tag
+    has_date: true
+    has_time: false
+
+shell_command:
+  # Nur feste Befehle und bereinigte Werte (Datum, Zahl) – siehe script.essen_aktion
+  essen: >-
+    python3 /config/essen/essensplan.py {{ befehl }} {{ a }} {{ b }}
+    --modus {{ {'Immer 2×': '2', 'Immer 3×': '3'}.get(states('input_select.essen_fleisch'), 'abwechselnd') }}
+    --neu {{ {'Jede Woche': 'woche', 'Nie': 'nie'}.get(states('input_select.essen_neues'), 'zwei') }}
+    --personen {{ states('input_number.essen_personen') | int(4) }}
+
+command_line:
+  - sensor:
+      name: Display Essen
+      unique_id: display_essen
+      icon: mdi:silverware-fork-knife
+      command: "python3 /config/essen/essensplan.py anzeige --personen {{ states('input_number.essen_personen') | int(4) }}"
+      command_timeout: 30
+      scan_interval: 900
+      value_template: "{{ value_json.heute if value_json.heute else '–' }}"
+      json_attributes:
+        - heute
+        - morgen
+        - w0
+        - w0_titel
+        - w0_montag
+        - w0_geplant
+        - w0_liste
+        - w0_offen
+        - w1
+        - w1_titel
+        - w1_montag
+        - w1_geplant
+        - w1_liste
+        - w1_offen
+        - w0_rezepte
+        - w1_rezepte
+        - w0_standard
+        - w1_standard
+        - standard
+        - gerichte
+        - bewertungen
+        - ohne_rezept
+
+template:
+  - sensor:
+      - name: Essen heute
+        unique_id: essen_heute
+        icon: mdi:silverware-fork-knife
+        state: "{{ state_attr('sensor.display_essen', 'heute') or '–' }}"
+        attributes:
+          morgen: "{{ state_attr('sensor.display_essen', 'morgen') or '–' }}"
+
+script:
+  essen_aktion:
+    alias: Essen – Aktion
+    icon: mdi:silverware-fork-knife
+    mode: queued
+    fields:
+      befehl:
+        description: planen | neu | tauschen | setzen | leeren | bewerten | abhaken | extra | reste
+      datum:
+        description: Datum JJJJ-MM-TT (bei neu/abhaken/extra der Montag)
+      wert:
+        description: Nummer (setzen, abhaken, extra), gut/schlecht/weg (bewerten) oder Datum des wegfallenden Gerichts (reste)
+    sequence:
+      - variables:
+          cmd: "{{ befehl if befehl in ['planen', 'neu', 'tauschen', 'setzen', 'leeren', 'bewerten', 'abhaken', 'extra', 'reste'] else 'anzeige' }}"
+          d: "{{ (datum | default('') | string) | regex_replace('[^0-9-]', '') }}"
+          w: "{{ (wert | default('') | string) | regex_replace('[^a-z0-9-]', '') }}"
+      - action: shell_command.essen
+        data:
+          befehl: "{{ cmd }}"
+          a: "{{ d }}"
+          b: "{{ w }}"
+        response_variable: antwort
+      - if: "{{ antwort.returncode != 0 }}"
+        then:
+          - action: system_log.write
+            data:
+              level: warning
+              logger: essensplan
+              message: "essensplan.py {{ cmd }} {{ d }} {{ w }}: {{ antwort.stderr[-500:] }}"
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.display_essen
+
+  essen_gericht_setzen:
+    alias: Essen – gewähltes Gericht eintragen
+    icon: mdi:pencil
+    sequence:
+      - action: script.essen_aktion
+        data:
+          befehl: setzen
+          datum: "{{ states('input_datetime.essen_tag') }}"
+          wert: "{{ (state_attr('sensor.display_essen', 'gerichte') or []).index(states('input_select.essen_gericht')) if states('input_select.essen_gericht') in (state_attr('sensor.display_essen', 'gerichte') or []) else '' }}"
+
+  essen_reste:
+    alias: Essen – Reste (Gerichte schieben)
+    icon: mdi:skip-next
+    description: >-
+      Am gewählten Tag (input_datetime.essen_tag) gibt es Reste vom Vortag. Die Gerichte ab diesem Tag rücken je einen
+      Wochentag weiter (Sa/So nie), das in input_select.essen_reste_weg gewählte Gericht fällt dafür weg.
+    sequence:
+      - variables:
+          wahl: "{{ states('input_select.essen_reste_weg') }}"
+          weg: >-
+            {%- set ns = namespace(d='') -%}
+            {%- for w in ['w0', 'w1'] -%}{%- for z in (state_attr('sensor.display_essen', w) or '').split('|') -%}
+              {%- set f = z.split(';') -%}
+              {%- if f | length >= 7 and f[0] ~ ' – ' ~ f[1] == wahl -%}{%- set ns.d = f[6] -%}{%- endif -%}
+            {%- endfor -%}{%- endfor -%}
+            {{ ns.d }}
+      - condition: "{{ weg != '' }}"
+      - action: script.essen_aktion
+        data:
+          befehl: reste
+          datum: "{{ states('input_datetime.essen_tag') }}"
+          wert: "{{ weg }}"
+
+  essen_woche_neu:
+    alias: Essen – Woche neu würfeln
+    icon: mdi:dice-multiple
+    description: Würfelt alle noch kommenden, nicht fest eingetragenen Tage der Woche neu.
+    fields:
+      woche:
+        description: 0 = diese Woche, 1 = nächste Woche
+    sequence:
+      - action: script.essen_aktion
+        data:
+          befehl: neu
+          datum: "{{ state_attr('sensor.display_essen', 'w1_montag' if (woche | default(0) | int(0)) == 1 else 'w0_montag') }}"
+
+  essen_standard:
+    alias: Essen – Standard-Einkauf an/aus
+    icon: mdi:cart-plus
+    description: Setzt einen Standard-Einkauf (gerichte.yaml → standard) auf die Liste der Woche oder nimmt ihn wieder runter.
+    fields:
+      woche:
+        description: 0 = diese Woche, 1 = nächste Woche
+      nr:
+        description: Nummer des Standard-Einkaufs (0 = erster)
+    sequence:
+      - action: script.essen_aktion
+        data:
+          befehl: extra
+          datum: "{{ state_attr('sensor.display_essen', 'w1_montag' if (woche | default(0) | int(0)) == 1 else 'w0_montag') }}"
+          wert: "{{ nr | default(0) | int(0) }}"
+
+  essen_tag_aktion:
+    alias: Essen – Aktion für den gewählten Tag
+    icon: mdi:calendar-edit
+    fields:
+      befehl:
+        description: tauschen | leeren | bewerten
+      wert:
+        description: bei bewerten gut/schlecht/weg
+    sequence:
+      - action: script.essen_aktion
+        data:
+          befehl: "{{ befehl }}"
+          datum: "{{ states('input_datetime.essen_tag') }}"
+          wert: "{{ wert | default('') }}"
+
+  essen_liste_senden:
+    alias: Essen – Einkaufsliste ans Handy
+    icon: mdi:cellphone-arrow-down
+    description: >-
+      Mit Bring!-Integration: Posten in die Bring!-Liste (Menge als Beschreibung) + Bring!-Push "Liste geändert"
+      an alle, die die Liste teilen. Ohne Bring!: HA-Einkaufsliste + Mitteilung an essen_empfaenger.
+    mode: single
+    fields:
+      woche:
+        description: 0 = diese Woche, 1 = nächste Woche
+      an:
+        description: nur ohne Bring! – Person1, Person2 oder "Person1 und Person2" (leer = Einstellung essen_empfaenger)
+      ab_morgen:
+        description: true = statt der Woche die 7 Tage ab morgen (Freitag früh → Sa bis nächsten Fr)
+    sequence:
+      - variables:
+          montag: "{{ state_attr('sensor.display_essen', 'w1_montag' if (woche | default(0) | int(0)) == 1 else 'w0_montag') }}"
+          bring: "{{ integration_entities('bring') | select('match', 'todo\\.') | list | first | default('') }}"
+          liste_entity: "{{ bring if bring else 'todo.einkaufsliste' }}"
+          wer: "{{ an if an | default('') in ['Person1', 'Person2', 'Person1 und Person2'] else states('input_select.essen_empfaenger') }}"
+          ziele: >-
+            {% set h = {'Person1': 'notify.mobile_app_handy_person1', 'Person2': 'notify.mobile_app_handy_person2'} %}
+            {{ h.values() | list if wer == 'Person1 und Person2' else [h.get(wer, h['Person1'])] }}
+      - action: shell_command.essen
+        data:
+          befehl: "{{ 'senden_ab' if ab_morgen | default(false) | bool(false) else 'senden' }}"
+          a: >-
+            {{ ((now() + timedelta(days=1)).date() | string) if ab_morgen | default(false) | bool(false)
+               else montag | regex_replace('[^0-9-]', '') }}
+          b: "{{ 'bring' if bring else 'ha' }}"
+        response_variable: antwort
+      - variables:
+          liste: "{{ antwort.stdout | from_json if antwort.returncode == 0 else {} }}"
+      - condition: "{{ liste.text is defined }}"
+      # zuletzt geschickte Posten entfernen (nur die noch offen da sind), neue eintragen; selbst eingetragene bleiben
+      - action: todo.get_items
+        target:
+          entity_id: "{{ liste_entity }}"
+        data:
+          status: needs_action
+        response_variable: vorhanden
+      - action: todo.get_items
+        target:
+          entity_id: "{{ liste_entity }}"
+        data:
+          status: completed
+        response_variable: erledigt
+      - variables:
+          da: "{{ vorhanden[liste_entity]['items'] | map(attribute='summary') | list if liste_entity in vorhanden else [] }}"
+          # gleiche Woche nochmal geschickt: was seitdem abgehakt wurde ("haben wir"/gekauft), nicht wieder eintragen
+          weg: >-
+            {{ (erledigt[liste_entity]['items'] | map(attribute='summary') | select('in', liste.alt) | list)
+               if liste.gleiche_woche and liste_entity in erledigt else [] }}
+      - repeat:
+          for_each: "{{ liste.alt | select('in', da) | list }}"
+          sequence:
+            - action: todo.remove_item
+              target:
+                entity_id: "{{ liste_entity }}"
+              data:
+                item: "{{ repeat.item }}"
+              continue_on_error: true
+      - repeat:
+          for_each: "{{ liste.neu | rejectattr('item', 'in', weg) | list }}"
+          sequence:
+            - if: "{{ bring != '' and repeat.item.description != '' }}"
+              then:
+                - action: todo.add_item
+                  target:
+                    entity_id: "{{ liste_entity }}"
+                  data:
+                    item: "{{ repeat.item.item }}"
+                    description: "{{ repeat.item.description }}"
+                  continue_on_error: true
+              else:
+                - action: todo.add_item
+                  target:
+                    entity_id: "{{ liste_entity }}"
+                  data:
+                    item: "{{ repeat.item.item }}"
+                  continue_on_error: true
+      - if: "{{ bring != '' }}"
+        then:
+          - action: bring.send_message
+            target:
+              entity_id: "{{ bring }}"
+            data:
+              message: changed_list
+            continue_on_error: true
+        else:
+          - repeat:
+              for_each: "{{ ziele }}"
+              sequence:
+                - action: "{{ repeat.item }}"
+                  data:
+                    title: "🛒 Einkaufsliste KW {{ liste.kw }}"
+                    message: "{{ liste.text.split('\n', 1)[1] if '\n' in liste.text else liste.text }}"
+                    data:
+                      url: /todo?entity_id=todo.einkaufsliste
+                      group: einkaufsliste
+                  continue_on_error: true
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.display_essen
+
+automation:
+  - id: essen_vorausplanen
+    alias: Essen – diese und nächste Woche planen
+    description: Füllt jede Nacht (und nach dem Start) leere Tage dieser und nächster Woche.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "00:05:00"
+      - trigger: homeassistant
+        event: start
+    actions:
+      - delay: "00:00:20"
+      - action: script.essen_aktion
+        data:
+          befehl: planen
+
+  - id: essen_gerichte_auswahl
+    alias: Essen – Gerichte-Auswahl aktualisieren
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: sensor.display_essen
+        attribute: gerichte
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ (state_attr('sensor.display_essen', 'gerichte') or []) | count > 0 }}"
+    actions:
+      - action: input_select.set_options
+        target:
+          entity_id: input_select.essen_gericht
+        data:
+          options: "{{ state_attr('sensor.display_essen', 'gerichte') }}"
+
+  - id: essen_reste_auswahl
+    alias: Essen – Reste-Auswahl aktualisieren
+    description: Füllt input_select.essen_reste_weg mit den Tagen ab dem gewählten Tag bis Freitag (Sa/So nur der Tag selbst).
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: input_datetime.essen_tag
+      - trigger: state
+        entity_id: sensor.display_essen
+        attribute: w0
+      - trigger: state
+        entity_id: sensor.display_essen
+        attribute: w1
+      - trigger: homeassistant
+        event: start
+    actions:
+      - variables:
+          optionen: >-
+            {%- set tag = states('input_datetime.essen_tag') -%}
+            {%- set ns = namespace(o=[]) -%}
+            {%- if tag | as_datetime is not none -%}
+              {%- set t = (tag | as_datetime).date() -%}
+              {%- for w in ['w0', 'w1'] -%}{%- for z in (state_attr('sensor.display_essen', w) or '').split('|') -%}
+                {%- set f = z.split(';') -%}
+                {%- if f | length >= 7 and f[6] >= tag -%}
+                  {%- set d = (f[6] | as_datetime).date() -%}
+                  {%- if d == t or (t.weekday() < 5 and (d - t).days <= 4 - t.weekday()) -%}
+                    {%- set ns.o = ns.o + [f[0] ~ ' – ' ~ f[1]] -%}
+                  {%- endif -%}
+                {%- endif -%}
+              {%- endfor -%}{%- endfor -%}
+            {%- endif -%}
+            {{ ns.o if ns.o else ['–'] }}
+      - action: input_select.set_options
+        target:
+          entity_id: input_select.essen_reste_weg
+        data:
+          options: "{{ optionen }}"
+
+  - id: essen_liste_automatisch
+    alias: Essen – Einkaufsliste automatisch schicken
+    description: >-
+      Am eingestellten Tag zur eingestellten Uhrzeit die Liste schicken. Freitag = die 7 Tage ab morgen (Sa bis nächsten Fr,
+      fürs Einkaufen am Freitag), Samstag/Sonntag = nächste Woche, Montag = diese Woche.
+    mode: single
+    triggers:
+      - trigger: time
+        at: input_datetime.essen_liste_zeit
+    conditions:
+      - "{{ states('input_select.essen_liste_tag') == ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'][now().weekday()] }}"
+    actions:
+      - action: script.essen_liste_senden
+        data:
+          woche: "{{ 0 if now().weekday() == 0 else 1 }}"
+          ab_morgen: "{{ now().weekday() == 4 }}"

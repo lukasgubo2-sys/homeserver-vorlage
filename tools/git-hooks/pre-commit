@@ -1,0 +1,42 @@
+#!/bin/bash
+# Prüft vor jedem Commit die vorgemerkten Änderungen auf Passwörter, Tokens und Schlüssel (gitleaks).
+# Einschalten (einmal je Klon): git config core.hooksPath tools/git-hooks
+# gitleaks: ~/.local/bin/gitleaks (GitHub gitleaks/gitleaks, linux_arm64, Prüfsumme geprüft)
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+G=$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
+if [ ! -x "$G" ]; then
+    echo "gitleaks fehlt – Commit ohne Geheimnis-Prüfung verhindert (siehe tools/git-hooks/pre-commit)." >&2
+    exit 1
+fi
+"$G" git --pre-commit --staged --redact --no-banner -v . || { echo "Commit abgebrochen: mögliches Geheimnis gefunden." >&2; exit 1; }
+
+# Zusätzlich: Stehen Werte aus den lokalen Geheimnis-Dateien oder eigene Platzhalter-Werte wörtlich in der Änderung?
+# In einem PRIVATEN Repo mit eingesetzten Werten abschalten: git config homeserver.privat true
+[ "$(git config --bool homeserver.privat || true)" = true ] && exit 0
+python3 - <<'PY'
+import glob, re, subprocess, sys
+neu = '\n'.join(z[1:] for z in subprocess.run(['git', 'diff', '--cached', '-U0', '--no-color'], capture_output=True, text=True,
+                errors='replace').stdout.splitlines() if z.startswith('+') and not z.startswith('+++'))
+treffer = set()
+for muster in ('*/.env', '*/.backup-env', '*/config/secrets.yaml', '*/config/.*-key', 'homeassistant/.ha-token', 'backup/.restic-passwort', 'uptime-kuma/.ntfy-thema', 'platzhalter-werte.txt'):
+    for datei in glob.glob(muster):
+        try:
+            text = open(datei, errors='replace').read()
+        except OSError:
+            continue
+        for zeile in text.splitlines():
+            zeile = zeile.strip()
+            if not zeile or zeile.startswith('#'):
+                continue
+            m = re.match(r'^([\w.-]+)\s*[=:]\s*(.*)$', zeile)
+            name, wert = (m.group(1), m.group(2)) if m else ('', zeile)
+            wert = wert.strip().strip('"\'')
+            geheim = not m or datei == 'platzhalter-werte.txt' or re.search(r'pass|token|key|secret|schl|pw', name, re.I)
+            if geheim and len(wert) >= (4 if datei == 'platzhalter-werte.txt' else 8) and wert in neu:
+                treffer.add(f'{datei}: {name or "Inhalt"}')
+if treffer:
+    print('Commit abgebrochen, Wert aus Geheimnis-Datei gefunden:', *sorted(treffer), sep='\n  ', file=sys.stderr)
+    sys.exit(1)
+PY

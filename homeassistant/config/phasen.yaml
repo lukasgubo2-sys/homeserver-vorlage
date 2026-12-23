@@ -1,0 +1,210 @@
+# Verbrauch je Phase, aufgeteilt auf die messbaren Geräte (Display-Seite "phase", Dashboard "Zuhause" → Energie).
+#
+# Neues Gerät (z. B. weitere Steckdose):
+#   1. in custom_templates/phasen.jinja bei seiner Phase eintragen (Name, Farbe, Sensoren)
+#   2. hier in "Display Verlauf Geräte" und "Display Woche Geräte" je zwei Zeilen ergänzen (z_… und Liste)
+#   Das Display muss nicht neu bespielt werden (zeigt bis zu 6 Einträge je Phase).
+#
+# Messzangen: Klimaanlage Person1 + Balkonkraftwerk (Phase C), Wärmepumpe (Phase B).
+# Verbrauch der Phase = Netzleistung der Phase + Balkonkraftwerk (nur Phase C). "Übriges" = Rest ohne Messgerät.
+
+template:
+  # Für Dashboard und Langzeitstatistik. Namen ohne Umlaut-Probleme in der ID über default_entity_id.
+  - sensor:
+      - name: Phase C Verbrauch
+        unique_id: phase_c_verbrauch
+        default_entity_id: sensor.phase_c_verbrauch
+        icon: mdi:alpha-c-box
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.strom_phase_c_leistung')) }}"
+        state: "{% from 'phasen.jinja' import phase_verbrauch %}{{ phase_verbrauch('c') }}"
+      - name: Phase A Übriges
+        unique_id: phase_a_uebriges
+        default_entity_id: sensor.phase_a_uebriges
+        icon: mdi:dots-horizontal
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.strom_phase_a_leistung')) }}"
+        state: "{% from 'phasen.jinja' import phase_uebriges %}{{ phase_uebriges('a') }}"
+      - name: Phase B Übriges
+        unique_id: phase_b_uebriges
+        default_entity_id: sensor.phase_b_uebriges
+        icon: mdi:dots-horizontal
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.strom_phase_b_leistung')) }}"
+        state: "{% from 'phasen.jinja' import phase_uebriges %}{{ phase_uebriges('b') }}"
+
+      - name: Phase C Übriges
+        unique_id: phase_c_uebriges
+        default_entity_id: sensor.phase_c_uebriges
+        icon: mdi:dots-horizontal
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.strom_phase_c_leistung')) }}"
+        state: "{% from 'phasen.jinja' import phase_uebriges %}{{ phase_uebriges('c') }}"
+      # Balkonkraftwerk von der Messzange, positiv. Hauptquelle für alles (Display, Energie-Dashboard, InfluxDB)
+      - name: Balkonkraftwerk Leistung
+        unique_id: balkonkraftwerk_messzange_erzeugung
+        default_entity_id: sensor.balkonkraftwerk_leistung
+        icon: mdi:solar-power
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: "{{ is_number(states('sensor.balkonkraftwerk_messzange_leistung')) }}"
+        state: "{% from 'phasen.jinja' import solar_w %}{{ solar_w() }}"
+      # Hausverbrauch ohne Wärmepumpe (Außengerät) und Klimaanlage Person1 = alles, was nicht heizt.
+      # Grundlage für die Grundlast nachts (SQL unten). Netz + Balkonkraftwerk = tatsächlicher Verbrauch.
+      - name: Haus Verbrauch ohne Heizung
+        unique_id: haus_verbrauch_ohne_heizung
+        default_entity_id: sensor.haus_verbrauch_ohne_heizung
+        icon: mdi:home-lightning-bolt-outline
+        device_class: power
+        unit_of_measurement: W
+        state_class: measurement
+        availability: >-
+          {{ is_number(states('sensor.netzleistung_gesamt')) and is_number(states('sensor.waermepumpe_messzange_leistung'))
+             and is_number(states('sensor.klimaanlage_person1_leistung')) }}
+        state: >-
+          {{ (states('sensor.netzleistung_gesamt') | float + states('sensor.balkonkraftwerk_leistung') | float(0)
+              - states('sensor.waermepumpe_messzange_leistung') | float
+              - states('sensor.klimaanlage_person1_leistung') | float) | round(0) }}
+
+  # Mittlere Leistung je Gerät aus den kWh-Zählern der Steckdosen. z_… = Zählerstand vom letzten Mal.
+  # 24 h: alle 10 min (144 Werte)
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    sensor:
+      - name: Display Verlauf Geräte
+        unique_id: display_verlauf_geraete
+        default_entity_id: sensor.display_verlauf_geraete
+        icon: mdi:chart-bar-stacked
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          z_schreibtisch: &z1 "{{ states('sensor.steckdose_schreibtisch_energie') }}"
+          z_waschmaschine: &z2 "{{ states('sensor.waschmaschine_energie') }}"
+          z_weihnachtsstern: &z3 "{{ states('sensor.steckdose_weihnachtsstern_energie') }}"
+          z_waermepumpe: &z4 "{{ states('sensor.waermepumpe_messzange_energie') }}"
+          z_klimaanlage: &z5 "{{ states('sensor.klimaanlage_person1_energie') }}"
+          z_solar: &z6 "{{ states('sensor.balkonkraftwerk_messzange_energieeinspeisung') }}"
+          schreibtisch: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('schreibtisch'), mittel_w(a.get('z_schreibtisch'), states('sensor.steckdose_schreibtisch_energie'), 6), 144) }}
+          waschmaschine: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('waschmaschine'), mittel_w(a.get('z_waschmaschine'), states('sensor.waschmaschine_energie'), 6), 144) }}
+          weihnachtsstern: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('weihnachtsstern'), mittel_w(a.get('z_weihnachtsstern'), states('sensor.steckdose_weihnachtsstern_energie'), 6), 144) }}
+          waermepumpe: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('waermepumpe'), mittel_w(a.get('z_waermepumpe'), states('sensor.waermepumpe_messzange_energie'), 6), 144) }}
+          klimaanlage: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('klimaanlage'), mittel_w(a.get('z_klimaanlage'), states('sensor.klimaanlage_person1_energie'), 6), 144) }}
+          solar: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('solar'), mittel_w(a.get('z_solar'), states('sensor.balkonkraftwerk_messzange_energieeinspeisung'), 6), 144) }}
+  # 7 Tage: jede volle Stunde (168 Werte)
+  - triggers:
+      - trigger: time_pattern
+        minutes: 0
+    sensor:
+      - name: Display Woche Geräte
+        unique_id: display_woche_geraete
+        default_entity_id: sensor.display_woche_geraete
+        icon: mdi:chart-bar-stacked
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          z_schreibtisch: *z1
+          z_waschmaschine: *z2
+          z_weihnachtsstern: *z3
+          z_waermepumpe: *z4
+          z_klimaanlage: *z5
+          z_solar: *z6
+          schreibtisch: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('schreibtisch'), mittel_w(a.get('z_schreibtisch'), states('sensor.steckdose_schreibtisch_energie'), 1), 168) }}
+          waschmaschine: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('waschmaschine'), mittel_w(a.get('z_waschmaschine'), states('sensor.waschmaschine_energie'), 1), 168) }}
+          weihnachtsstern: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('weihnachtsstern'), mittel_w(a.get('z_weihnachtsstern'), states('sensor.steckdose_weihnachtsstern_energie'), 1), 168) }}
+          waermepumpe: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('waermepumpe'), mittel_w(a.get('z_waermepumpe'), states('sensor.waermepumpe_messzange_energie'), 1), 168) }}
+          klimaanlage: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('klimaanlage'), mittel_w(a.get('z_klimaanlage'), states('sensor.klimaanlage_person1_energie'), 1), 168) }}
+          solar: >-
+            {% from 'phasen.jinja' import anhaengen, mittel_w %}{% set a = this.attributes if this is defined else {} %}
+            {{- anhaengen(a.get('solar'), mittel_w(a.get('z_solar'), states('sensor.balkonkraftwerk_messzange_energieeinspeisung'), 1), 168) }}
+
+  # Fertig aufbereitet fürs Display: aktuelle Werte alle 10 s …
+  - triggers:
+      - trigger: time_pattern
+        seconds: "/10"
+    sensor:
+      - name: Display Phasen jetzt
+        unique_id: display_phasen_jetzt
+        default_entity_id: sensor.display_phasen_jetzt
+        icon: mdi:chart-donut
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          a: "{% from 'phasen.jinja' import phase_jetzt %}{{ phase_jetzt('a') }}"
+          b: "{% from 'phasen.jinja' import phase_jetzt %}{{ phase_jetzt('b') }}"
+          c: "{% from 'phasen.jinja' import phase_jetzt %}{{ phase_jetzt('c') }}"
+          summe_a: "{% from 'phasen.jinja' import phase_verbrauch %}{{ phase_verbrauch('a') }}"
+          info_a: "{% from 'phasen.jinja' import phase_info %}{{ phase_info('a') }}"
+          summe_b: "{% from 'phasen.jinja' import phase_verbrauch %}{{ phase_verbrauch('b') }}"
+          info_b: "{% from 'phasen.jinja' import phase_info %}{{ phase_info('b') }}"
+          summe_c: "{% from 'phasen.jinja' import phase_verbrauch %}{{ phase_verbrauch('c') }}"
+          info_c: "{% from 'phasen.jinja' import phase_info %}{{ phase_info('c') }}"
+  # … und die Verläufe 15 s nach den Einzel-Verläufen (die laufen zur vollen 10. Minute)
+  - triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+        seconds: 15
+      - trigger: event
+        event_type: display_phasen_neu   # nach dem Nachfüllen (tools/geraete_verlauf_nachfuellen.py)
+    sensor:
+      - name: Display Phasen Verlauf
+        unique_id: display_phasen_verlauf
+        default_entity_id: sensor.display_phasen_verlauf
+        icon: mdi:chart-bar-stacked
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          t_a: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('a', false) }}"
+          t_b: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('b', false) }}"
+          t_c: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('c', false) }}"
+          w_a: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('a', true) }}"
+          w_b: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('b', true) }}"
+          w_c: "{% from 'phasen.jinja' import phase_verlauf %}{{ phase_verlauf('c', true) }}"
+
+# Grundlast = mittlerer Verbrauch ohne Heizung zwischen 2 und 5 Uhr der letzten Nacht (aus den 5-min-Statistiken).
+# Jedes Watt Dauerlast sind 8,76 kWh im Jahr.
+# Wert ab 05:00 für die Nacht davor; vor 05:00 noch die vorletzte.
+sql:
+  - name: Haus Grundlast nachts
+    unique_id: haus_grundlast_nachts
+    icon: mdi:power-sleep
+    unit_of_measurement: W
+    device_class: power
+    state_class: measurement
+    column: w
+    query: >-
+      WITH b AS (
+        SELECT CAST(strftime('%s', 'now', 'localtime', 'start of day', '+2 hours', 'utc') AS REAL)
+               - CASE WHEN strftime('%H', 'now', 'localtime') < '05' THEN 86400 ELSE 0 END AS s
+      )
+      SELECT ROUND(AVG(ss.mean)) AS w
+      FROM statistics_short_term ss JOIN statistics_meta sm ON ss.metadata_id = sm.id, b
+      WHERE sm.statistic_id = 'sensor.haus_verbrauch_ohne_heizung'
+        AND ss.start_ts >= b.s AND ss.start_ts < b.s + 10800

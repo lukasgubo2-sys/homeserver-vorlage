@@ -1,0 +1,223 @@
+# KI-Bericht täglich (Schritt 3 des KI-Assistenten, siehe ki-assistent/README.md).
+#
+# Ablauf: energie_bericht.py (InfluxDB → fertig gerechnete Kennzahlen, davor die Anweisung bericht_anweisung.md)
+#   → ai_task.generate_data (Aufgaben-KI von Ollama, eingerichtet über ki-assistent/ki.yaml)
+#   → KI-Text aufräumen (nur erster Absatz, keine Sätze über „Hinweise“) + feste Sätze aus den Daten anhängen
+#     (alle „## Auffällige Räume“ und der erste Eintrag aus „## Hinweise“ – Bedingungen entscheidet energie_bericht.py,
+#     nicht die KI; qwen3.5:9b kann das nicht zuverlässig)
+#   → sensor.ki_bericht (Zustand = Datum des berichteten Tages, Attribut text) → Dashboard
+#   → um 19:00 ans Handy von Person3 und Person1 (Schalter input_boolean.ki_bericht_handy).
+# Der Ordner ki-assistent/tools ist im Container schreibgeschützt unter /ki-tools gemountet (docker-compose.yml).
+# Lese-Token für InfluxDB: /config/.influx-lesetoken (nicht im Repo; = INFLUX_GRAFANA_TOKEN, kann nicht schreiben).
+#
+# Wann: Bericht täglich ab 07:00. Ist der KI-Rechner (zurzeit Person1s PC) aus, wird nachgeholt, sobald er erreichbar ist,
+# spätestens bis 23:00; danach jede volle Stunde ein neuer Versuch, falls einer fehlgeschlagen ist.
+# Inhalt/Stil des Berichts: ki-assistent/tools/bericht_anweisung.md.
+
+input_boolean:
+  ki_bericht_handy:
+    name: KI-Bericht ans Handy (19 Uhr, Person3 + Person1)
+    icon: mdi:cellphone-message
+
+# Läuft Ollama auf dem KI-Rechner? Gleiche Adresse wie "url" in ki-assistent/ki.yaml – bei Umzug hier mit ändern.
+command_line:
+  - binary_sensor:
+      name: KI-Rechner erreichbar
+      unique_id: ki_rechner_erreichbar
+      device_class: connectivity
+      command: "curl -s -m 3 -o /dev/null http://__KI_TAILSCALE_IP__:11434/api/version && echo on || echo off"
+      payload_on: "on"
+      payload_off: "off"
+      scan_interval: 120
+
+shell_command:
+  # gibt Anweisung + Daten (letzte 7 Tage bis gestern) als einen Text aus; ~10–15 s
+  ki_bericht_daten: >-
+    python3 /ki-tools/energie_bericht.py --tage 7 --preis {{ preis }}
+    --token-datei /config/.influx-lesetoken --anweisung /ki-tools/bericht_anweisung.md
+
+template:
+  - triggers:
+      - trigger: event
+        event_type: ki_bericht_fertig
+    sensor:
+      - name: KI-Bericht
+        unique_id: ki_bericht
+        icon: mdi:robot-outline
+        state: "{{ trigger.event.data.datum }}"
+        attributes:
+          text: "{{ trigger.event.data.text }}"
+          erstellt: "{{ trigger.event.data.erstellt }}"
+          dauer_s: "{{ trigger.event.data.dauer_s }}"
+          ki: "{{ trigger.event.data.ki }}"
+  - triggers:
+      - trigger: event
+        event_type: ki_bericht_fertig
+        id: ok
+      - trigger: event
+        event_type: ki_bericht_fehler
+        id: fehler
+    sensor:
+      - name: KI-Bericht Status
+        unique_id: ki_bericht_status
+        icon: >-
+          {{ 'mdi:check-circle-outline' if trigger.id == 'ok' else 'mdi:alert-circle-outline' }}
+        state: "{{ trigger.id }}"
+        attributes:
+          meldung: "{{ trigger.event.data.meldung | default('Bericht erstellt') }}"
+          zeit: "{{ now().isoformat() }}"
+
+script:
+  ki_bericht_erstellen:
+    alias: KI-Bericht erstellen
+    icon: mdi:robot-outline
+    description: Bericht über gestern (mit Vergleich zur Woche) von der lokalen KI schreiben lassen.
+    mode: single
+    max_exceeded: silent
+    sequence:
+      - variables:
+          start: "{{ now().timestamp() }}"
+          datum: "{{ (now().date() - timedelta(days=1)).isoformat() }}"
+          # erste erreichbare Aufgaben-KI von Ollama (Name kommt aus ki.yaml: "<Agent> Aufgaben")
+          ki: >-
+            {{ integration_entities('ollama') | select('match', 'ai_task\\.')
+               | reject('is_state', 'unavailable') | first | default('') }}
+      - if: "{{ ki == '' }}"
+        then:
+          - event: ki_bericht_fehler
+            event_data:
+              meldung: Keine Aufgaben-KI gefunden (ki.yaml → aufgaben true, ki_einrichten.sh)
+          - stop: keine Aufgaben-KI
+      - action: shell_command.ki_bericht_daten
+        data:
+          preis: "{{ states('input_number.strompreis') | float(0.265) }}"
+        response_variable: daten
+      - if: "{{ daten.returncode != 0 or daten.stdout | length < 500 }}"
+        then:
+          - event: ki_bericht_fehler
+            event_data:
+              meldung: "Daten fehlgeschlagen: {{ (daten.stderr | default(''))[-200:] }}"
+          - stop: keine Daten
+      - action: ai_task.generate_data
+        continue_on_error: true
+        data:
+          entity_id: "{{ ki }}"
+          task_name: KI-Bericht
+          instructions: "{{ daten.stdout }}"
+        response_variable: antwort
+      - if: "{{ antwort is not defined or not antwort.data | default('') | string | trim }}"
+        then:
+          - event: ki_bericht_fehler
+            event_data:
+              meldung: KI hat nicht geantwortet (Rechner aus oder Zeitüberschreitung)
+          - stop: keine Antwort
+      - variables:
+          # nur der erste Absatz (fängt doppelten Text ab), Sätze über Hinweise/Abschnitte/Tipps verwerfen
+          ki_text: >-
+            {% set absatz = (antwort.data | string | trim).split('\n\n')[0] | replace('\n', ' ') %}
+            {{ absatz | regex_findall('[^.!?]+(?:[.!?]+|$)') | map('trim')
+               | reject('search', 'Hinweis|Abschnitt|Tipp') | reject('eq', '') | join(' ') }}
+          raeume: >-
+            {% set teil = daten.stdout.split('\n## Auffällige Räume\n') %}
+            {{ teil[1].split('\n\n')[0] | regex_findall('(?m)^- (.+)$') | join(' ') if teil | length > 1 else '' }}
+          hinweis: >-
+            {% set teil = daten.stdout.split('\n## Hinweise\n') %}
+            {{ (teil[1] | regex_findall('(?m)^- (.+)$') | first | default('')) if teil | length > 1 else '' }}
+          text: "{{ [ki_text, raeume, hinweis] | map('trim') | reject('eq', '') | join(' ') }}"
+      - if: "{{ ki_text | length < 40 }}"
+        then:
+          - event: ki_bericht_fehler
+            event_data:
+              meldung: "KI-Antwort unbrauchbar: {{ (antwort.data | string)[:200] }}"
+          - stop: Antwort unbrauchbar
+      - event: ki_bericht_fertig
+        event_data:
+          datum: "{{ datum }}"
+          text: "{{ text }}"
+          erstellt: "{{ now().isoformat() }}"
+          dauer_s: "{{ (now().timestamp() - start) | round(0) | int }}"
+          ki: "{{ ki }}"
+
+  ki_bericht_senden:
+    alias: KI-Bericht ans Handy senden
+    icon: mdi:cellphone-message
+    description: Den aktuellen Bericht an Person3 (öffnet Ansicht Person3) und Person1 (öffnet Ansicht KI) schicken.
+    mode: single
+    sequence:
+      - variables:
+          titel: >-
+            {% set tag = as_datetime(states('sensor.ki_bericht')) %}
+            Energie-Bericht {{ ['Mo','Di','Mi','Do','Fr','Sa','So'][tag.weekday()] }} {{ tag.strftime('%d.%m.') }}
+          text: "{{ state_attr('sensor.ki_bericht', 'text') }}"
+      - action: notify.mobile_app_handy_person3
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            clickAction: /dashboard-zuhause/person3
+            tag: ki_bericht
+      - action: notify.mobile_app_handy_person1
+        continue_on_error: true
+        data:
+          title: "{{ titel }}"
+          message: "{{ text }}"
+          data:
+            url: /dashboard-zuhause/ki
+
+automation:
+  - id: ki_bericht_taeglich
+    alias: KI-Bericht täglich
+    description: >-
+      Ab 07:00 den Bericht über gestern erstellen; ist der KI-Rechner aus, sobald er erreichbar ist (bis 23:00).
+      Fehlgeschlagene Versuche werden zur vollen Stunde wiederholt.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time
+        at: "07:00:00"
+      - trigger: state
+        entity_id: binary_sensor.ki_rechner_erreichbar
+        to: "on"
+        for: "00:03:00"
+      - trigger: time_pattern
+        minutes: 5
+    conditions:
+      - condition: time
+        after: "07:00:00"
+        before: "23:00:00"
+      - condition: state
+        entity_id: binary_sensor.ki_rechner_erreichbar
+        state: "on"
+      - "{{ states('sensor.ki_bericht') != (now().date() - timedelta(days=1)).isoformat() }}"
+      - condition: state
+        entity_id: script.ki_bericht_erstellen
+        state: "off"
+    actions:
+      - action: script.ki_bericht_erstellen
+
+  - id: ki_bericht_handy
+    alias: KI-Bericht ans Handy
+    description: >-
+      Um 19:00 den Bericht über gestern an Person3 und Person1 schicken. War der KI-Rechner bis dahin aus, wird gesendet,
+      sobald der Bericht fertig ist (bis 23:00). Höchstens einmal am Tag.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time
+        at: "19:00:00"
+      - trigger: state
+        entity_id: sensor.ki_bericht
+    conditions:
+      - condition: state
+        entity_id: input_boolean.ki_bericht_handy
+        state: "on"
+      - condition: time
+        after: "18:59:00"
+        before: "23:00:00"
+      - "{{ states('sensor.ki_bericht') == (now().date() - timedelta(days=1)).isoformat() }}"
+      - >-
+        {{ state_attr('script.ki_bericht_senden', 'last_triggered') is none
+           or as_local(state_attr('script.ki_bericht_senden', 'last_triggered')).date() != now().date() }}
+    actions:
+      - action: script.ki_bericht_senden

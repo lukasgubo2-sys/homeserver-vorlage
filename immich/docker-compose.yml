@@ -1,0 +1,116 @@
+# Immich: Foto- und Video-Verwaltung für die Familie (wie Google Fotos, nur zu Hause).
+# Weboberfläche + App-Server: http://__SERVER_IP__:2283 (unterwegs über Tailscale).
+# Fotos/Videos liegen in UPLOAD_LOCATION (~/fotos/immich), Datenbank in ./postgres (beides nicht im Repo).
+# Grundlage: offizielle docker-compose.yml von Immich (v3), angepasst an den Server:
+#   - Speicher-Obergrenzen (nur 8 GB RAM), Log-Begrenzung, SELinux-Label aus wie bei den anderen Diensten
+#   - Maschinelles Lernen (Gesichter, intelligente Suche) lädt Modelle nur bei Bedarf und
+#     gibt sie nach MACHINE_LEARNING_MODEL_TTL Sekunden Leerlauf wieder frei.
+name: immich
+
+x-log: &log
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  immich-server:
+    container_name: immich_server
+    image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
+    restart: unless-stopped
+    logging: *log
+    security_opt:
+      - label=disable
+    volumes:
+      - ${UPLOAD_LOCATION}:/data
+      - /etc/localtime:/etc/localtime:ro
+    env_file:
+      - .env
+    ports:
+      - "2283:2283"
+    depends_on:
+      - redis
+      - database
+    healthcheck:
+      disable: false
+    deploy:
+      resources:
+        limits:
+          memory: 2g        # RAW-Vorschaubilder brauchen kurzzeitig viel Speicher
+
+  immich-machine-learning:
+    container_name: immich_machine_learning
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-release}
+    restart: unless-stopped
+    logging: *log
+    security_opt:
+      - label=disable
+    volumes:
+      - ./model-cache:/cache   # heruntergeladene KI-Modelle (~1 GB, nicht im Repo)
+    env_file:
+      - .env
+    environment:
+      MACHINE_LEARNING_MODEL_REVISION: v2
+      MACHINE_LEARNING_WORKERS: 1
+      MACHINE_LEARNING_MODEL_TTL: 300   # Modelle nach 5 min ohne Arbeit aus dem RAM werfen
+    healthcheck:
+      disable: false
+    deploy:
+      resources:
+        limits:
+          memory: 2g
+
+  redis:
+    container_name: immich_redis
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+    restart: unless-stopped
+    logging: *log
+    healthcheck:
+      test: redis-cli ping | grep -q PONG || exit 1
+
+  database:
+    container_name: immich_postgres
+    stop_grace_period: 1m   # Datenbank sauber schließen (Docker-Standard wären nur 10 s)
+    image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23
+    restart: unless-stopped
+    logging: *log
+    security_opt:
+      - label=disable
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_DB: ${DB_DATABASE_NAME}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - ${DB_DATA_LOCATION}:/var/lib/postgresql/data
+    shm_size: 128mb
+    healthcheck:
+      disable: false
+
+  # Öffentliche Freigabelinks: zeigt NUR geteilte Alben/Links (/share/...), kein Login, keine API.
+  # Nur lokal erreichbar (127.0.0.1:2284); nach außen über Tailscale Funnel
+  # (docker exec tailscale tailscale funnel --bg 2284) → https://<server>.<tailnet>.ts.net/share/...
+  # In Immich: Verwaltung → Einstellungen → Server → Externe Domain = diese Funnel-Adresse.
+  immich-public-proxy:
+    container_name: immich-public-proxy
+    image: alangrainger/immich-public-proxy:latest
+    restart: unless-stopped
+    logging: *log
+    ports:
+      - "127.0.0.1:2284:3000"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges
+      - label=disable
+    environment:
+      IMMICH_URL: http://immich-server:2283
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}
+    volumes:
+      - ./ipp-config.json:/app/config.json:ro
+    healthcheck:
+      test: curl -sf -m 4 http://localhost:3000/share/healthcheck -o /dev/null || exit 1
+      start_period: 10s
+      timeout: 5s
+    depends_on:
+      - immich-server

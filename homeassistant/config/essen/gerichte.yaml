@@ -1,0 +1,473 @@
+# Gerichte-Pool für den Essensplan (Mo–So: Mo–Fr normal, Sa Sparessen, So Sonntagsessen). Gelesen von essensplan.py.
+#
+# Felder je Gericht:
+#   name      Anzeigename (eindeutig)
+#   typ       fleisch | fisch | veggie   (Fisch zählt beim Verhältnis wie Fleisch, also "nicht vegetarisch")
+#   fleisch   hack | rind | schwein | haehnchen | pute | fisch   (dieselbe Sorte höchstens 2× pro Woche, nie zwei Tage hintereinander)
+#   tage      nur an diesen Tagen einplanen, z. B. [Fr].
+#             Ohne Angabe: Mo–Fr. Samstag (Sparessen) und Sonntag (Braten & Co.) bekommen nur Gerichte,
+#             die Sa bzw. So hier stehen haben. Reine Wochenend-Gerichte zählen nicht beim Fleisch-Verhältnis
+#             und nicht beim Limit "ein aufwendiges pro Woche".
+#   monate    nur in diesen Monaten (Saisongericht), z. B. "9-11" oder "10-3" (über den Jahreswechsel)
+#   beilage   Beilage/Grundlage – dieselbe Beilage höchstens 2× pro Woche, nie zwei Tage hintereinander
+#   aufwand   schnell | mittel | aufwendig   – höchstens ein aufwendiges Gericht pro Woche
+#   abstand   frühestens nach so vielen Wochen wieder (Standard: einstellungen.abstand)
+#   neu       true = "Neues ausprobieren" (höchstens eins pro Woche); nach dem ersten Kochen ein
+#             ganz normales Gericht (bei schlechter Bewertung fliegt es raus)
+#   hinweis   kurzer Text für die Anzeige (optional)
+#   zutaten   für 4 Personen: "Menge Einheit Zutat" oder "Menge Zutat" (Stück) oder nur "Zutat"
+#             (Vorrat, ohne Menge). Einheiten: g ml Dose Glas Becher Pck Bund Topf Tube Stange Kopf Laib Kiste(n)
+#             Salz, Pfeffer, Öl und Zucker werden nicht aufgeführt.
+#
+# Saison: siehe "saison" ganz unten (Zutaten, die es nur zu bestimmten Monaten gut/regional gibt).
+# Rezepte (Zubereitung) stehen in rezepte.yaml.
+#
+# Neue Gerichte einfach unten anhängen; die Kategorie neuer Zutaten unter "kategorien" eintragen
+# (sonst landen sie unter "Sonstiges").
+#
+# Standard-Einkäufe (Knöpfe in der Einkaufsliste auf dem Display): siehe "standard" unten.
+
+einstellungen:
+  abstand: 3          # Wochen, bis dasselbe Gericht wieder dran sein darf
+  personen_basis: 4   # für so viele Personen sind die Mengen unten angegeben
+
+gerichte:
+  # ---------- Mit Fleisch
+  - name: Fleischpflanzerl mit Kartoffelpüree
+    typ: fleisch
+    fleisch: hack
+    beilage: kartoffelpueree
+    aufwand: mittel
+    zutaten: ["600 g Hackfleisch gemischt", "2 Semmeln", "2 Eier", "2 Zwiebeln", "1 Bund Petersilie", "Senf",
+              "1200 g Kartoffeln mehligkochend", "250 ml Milch", "50 g Butter", "1 Gurke"]
+  - name: Hackbraten mit Kartoffeln
+    typ: fleisch
+    fleisch: hack
+    beilage: kartoffeln
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["800 g Hackfleisch gemischt", "2 Semmeln", "2 Eier", "2 Zwiebeln", "Senf",
+              "1200 g Kartoffeln festkochend", "200 ml Sahne", "Bratensoße"]
+  - name: Spaghetti Bolognese
+    typ: fleisch
+    fleisch: hack
+    beilage: nudeln
+    aufwand: mittel
+    zutaten: ["500 g Hackfleisch gemischt", "500 g Spaghetti", "2 Dose gehackte Tomaten", "Tomatenmark",
+              "2 Karotten", "1 Zwiebeln", "Knoblauch", "100 g Parmesan"]
+  - name: Chili con Carne mit Reis
+    typ: fleisch
+    fleisch: hack
+    beilage: reis
+    aufwand: mittel
+    zutaten: ["500 g Hackfleisch gemischt", "2 Dose Kidneybohnen", "1 Dose Mais", "2 Dose gehackte Tomaten",
+              "2 Paprika", "2 Zwiebeln", "Knoblauch", "300 g Reis", "1 Becher Schmand"]
+  - name: Lasagne
+    typ: fleisch
+    fleisch: hack
+    beilage: nudeln
+    aufwand: aufwendig
+    zutaten: ["500 g Hackfleisch gemischt", "250 g Lasagneplatten", "2 Dose gehackte Tomaten", "500 ml Milch",
+              "50 g Butter", "Mehl", "200 g geriebener Käse", "1 Zwiebeln", "2 Karotten"]
+  - name: Gefüllte Paprika mit Reis
+    typ: fleisch
+    fleisch: hack
+    beilage: reis
+    aufwand: mittel
+    zutaten: ["400 g Hackfleisch gemischt", "4 Paprika", "1 Pck passierte Tomaten", "250 g Reis",
+              "1 Zwiebeln", "100 g geriebener Käse"]
+  - name: Hähnchengeschnetzeltes mit Bandnudeln
+    typ: fleisch
+    fleisch: haehnchen
+    beilage: nudeln
+    aufwand: schnell
+    zutaten: ["600 g Hähnchenbrust", "250 g Champignons", "200 ml Sahne", "1 Zwiebeln", "500 g Bandnudeln",
+              "1 Bund Petersilie"]
+  - name: Hähnchen-Fajitas
+    typ: fleisch
+    fleisch: haehnchen
+    beilage: tortillas
+    aufwand: schnell
+    zutaten: ["600 g Hähnchenbrust", "8 Weizentortillas", "3 Paprika", "2 Zwiebeln", "1 Becher Schmand",
+              "1 Glas Salsa", "150 g geriebener Käse", "1 Eisbergsalat"]
+  - name: Putengeschnetzeltes mit Reis
+    typ: fleisch
+    fleisch: pute
+    beilage: reis
+    aufwand: schnell
+    zutaten: ["600 g Putenbrust", "2 Paprika", "1 Zwiebeln", "200 ml Sahne", "300 g Reis", "Paprikapulver"]
+  - name: Gulasch mit Knödeln
+    typ: fleisch
+    fleisch: rind
+    beilage: knoedel
+    aufwand: aufwendig
+    tage: [Fr, So]
+    zutaten: ["1000 g Rindergulasch", "4 Zwiebeln", "2 Paprika", "Tomatenmark", "Paprikapulver",
+              "2 Pck Kartoffelknödel"]
+  - name: Schweinemedaillons mit Spätzle
+    typ: fleisch
+    fleisch: schwein
+    beilage: spaetzle
+    aufwand: mittel
+    zutaten: ["600 g Schweinefilet", "500 g Spätzle", "250 g Champignons", "200 ml Sahne", "1 Zwiebeln"]
+  - name: Cordon bleu mit Bratkartoffeln
+    typ: fleisch
+    fleisch: schwein
+    beilage: bratkartoffeln
+    aufwand: mittel
+    zutaten: ["4 Cordon bleu", "1200 g Kartoffeln festkochend", "1 Zwiebeln", "100 g Speckwürfel", "1 Kopfsalat"]
+  - name: Currywurst mit Pommes
+    typ: fleisch
+    fleisch: schwein
+    beilage: pommes
+    aufwand: schnell
+    abstand: 6
+    tage: [Fr]
+    zutaten: ["6 Bratwürste", "1000 g Pommes", "Currysoße", "Currypulver"]
+
+  # ---------- Fisch (nur freitags)
+  - name: Fischstäbchen mit Kartoffelpüree
+    typ: fisch
+    fleisch: fisch
+    beilage: kartoffelpueree
+    aufwand: schnell
+    tage: [Fr]
+    zutaten: ["2 Pck Fischstäbchen (TK)", "1200 g Kartoffeln mehligkochend", "250 ml Milch", "50 g Butter",
+              "1 Pck Rahmspinat (TK)"]
+  - name: Lachs mit Reis und Brokkoli
+    typ: fisch
+    fleisch: fisch
+    beilage: reis
+    aufwand: schnell
+    tage: [Fr]
+    zutaten: ["600 g Lachsfilet", "300 g Reis", "2 Brokkoli", "1 Zitrone", "200 ml Sahne"]
+  - name: Seelachs mit Kartoffeln und Senfsoße
+    typ: fisch
+    fleisch: fisch
+    beilage: kartoffeln
+    aufwand: mittel
+    tage: [Fr]
+    zutaten: ["600 g Seelachsfilet", "1200 g Kartoffeln festkochend", "200 ml Sahne", "Senf", "1 Bund Dill",
+              "1 Zitrone"]
+  - name: Backfisch mit Kartoffelsalat
+    typ: fisch
+    fleisch: fisch
+    beilage: kartoffelsalat
+    aufwand: mittel
+    tage: [Fr]
+    zutaten: ["600 g Kabeljaufilet", "Mehl", "2 Eier", "Semmelbrösel", "1200 g Kartoffeln festkochend", "1 Gurke",
+              "1 Zwiebeln", "Gemüsebrühe", "1 Glas Remoulade"]
+
+  # ---------- Vegetarisch
+  - name: Rotes Thai-Curry mit Reis
+    typ: veggie
+    beilage: reis
+    aufwand: schnell
+    zutaten: ["2 Dose Kokosmilch", "Rote Currypaste", "2 Paprika", "1 Brokkoli", "2 Karotten", "300 g Reis",
+              "Ingwer", "Knoblauch", "Sojasoße", "1 Limette"]
+  - name: Käsespätzle mit Röstzwiebeln
+    typ: veggie
+    beilage: spaetzle
+    aufwand: mittel
+    zutaten: ["800 g Spätzle", "400 g Bergkäse", "2 Zwiebeln", "Röstzwiebeln", "50 g Butter", "1 Kopfsalat"]
+  - name: Nudeln mit Pesto
+    typ: veggie
+    beilage: nudeln
+    aufwand: schnell
+    zutaten: ["500 g Nudeln", "2 Glas Pesto", "100 g Parmesan", "250 g Cherrytomaten"]
+  - name: Nudeln mit Tomatensoße
+    typ: veggie
+    beilage: nudeln
+    aufwand: schnell
+    abstand: 3
+    zutaten: ["500 g Nudeln", "2 Dose gehackte Tomaten", "1 Zwiebeln", "Knoblauch", "100 g Parmesan",
+              "1 Topf Basilikum"]
+  - name: Gemüselasagne
+    typ: veggie
+    beilage: nudeln
+    aufwand: aufwendig
+    zutaten: ["250 g Lasagneplatten", "2 Zucchini", "2 Paprika", "1 Aubergine", "2 Dose gehackte Tomaten",
+              "500 ml Milch", "50 g Butter", "Mehl", "200 g geriebener Käse"]
+  - name: Kartoffelgratin mit Salat
+    typ: veggie
+    beilage: kartoffeln
+    aufwand: mittel
+    zutaten: ["1500 g Kartoffeln festkochend", "400 ml Sahne", "200 ml Milch", "200 g geriebener Käse",
+              "Knoblauch", "Muskat", "1 Kopfsalat"]
+  - name: Gnocchi mit Salbeibutter
+    typ: veggie
+    beilage: gnocchi
+    aufwand: schnell
+    zutaten: ["1000 g Gnocchi", "125 g Butter", "1 Bund Salbei", "100 g Parmesan", "1 Pck Rucola"]
+  - name: Linsen-Dal mit Reis
+    typ: veggie
+    beilage: reis
+    aufwand: mittel
+    zutaten: ["300 g rote Linsen", "1 Dose Kokosmilch", "1 Dose gehackte Tomaten", "1 Zwiebeln", "Ingwer",
+              "Knoblauch", "Currypulver", "300 g Reis", "1 Pck Blattspinat (TK)"]
+  - name: Spinatknödel
+    typ: veggie
+    beilage: knoedel
+    aufwand: mittel
+    zutaten: ["250 g Knödelbrot", "1 Pck Blattspinat (TK)", "3 Eier", "200 ml Milch", "1 Zwiebeln",
+              "100 g Parmesan", "75 g Butter"]
+  - name: Flammkuchen
+    typ: veggie
+    beilage: flammkuchen
+    aufwand: schnell
+    zutaten: ["2 Pck Flammkuchenteig", "2 Becher Schmand", "2 rote Zwiebeln", "1 Stange Lauch",
+              "150 g geriebener Käse"]
+  - name: Kaiserschmarrn mit Apfelmus
+    typ: veggie
+    beilage: suess
+    aufwand: mittel
+    tage: [Mo, Di, Mi, Do, Fr, Sa]
+    zutaten: ["6 Eier", "500 ml Milch", "250 g Mehl", "50 g Butter", "1 Glas Apfelmus", "Puderzucker"]
+  - name: Gemüse-Risotto
+    typ: veggie
+    beilage: reis
+    aufwand: mittel
+    zutaten: ["350 g Risottoreis", "1 Zucchini", "250 g Champignons", "150 g Erbsen (TK)", "1 Zwiebeln",
+              "100 g Parmesan", "Gemüsebrühe"]
+  - name: Shakshuka mit Brot
+    typ: veggie
+    beilage: brot
+    aufwand: schnell
+    zutaten: ["8 Eier", "2 Dose gehackte Tomaten", "2 Paprika", "1 Zwiebeln", "Knoblauch", "200 g Feta",
+              "1 Baguette", "Kreuzkümmel"]
+  - name: Ofengemüse mit Feta und Kräuterquark
+    typ: veggie
+    beilage: kartoffeln
+    aufwand: mittel
+    zutaten: ["1000 g Kartoffeln festkochend", "2 Zucchini", "2 Paprika", "3 Karotten", "2 rote Zwiebeln",
+              "200 g Feta", "500 g Quark", "1 Bund Schnittlauch"]
+
+  # ---------- Saisongerichte
+  - name: Kürbissuppe mit Brot
+    typ: veggie
+    beilage: suppe
+    aufwand: mittel
+    monate: "9-11"
+    tage: [Mo, Di, Mi, Do, Fr, Sa]
+    zutaten: ["1 Hokkaido-Kürbis", "2 Karotten", "1 Zwiebeln", "Ingwer", "1 Dose Kokosmilch", "Gemüsebrühe",
+              "1 Baguette", "Kürbiskerne"]
+  - name: Spargel mit Kartoffeln und Hollandaise
+    typ: veggie
+    beilage: kartoffeln
+    aufwand: mittel
+    monate: "4-6"
+    zutaten: ["2000 g weißer Spargel", "1200 g Kartoffeln festkochend", "2 Pck Sauce Hollandaise", "50 g Butter",
+              "1 Bund Petersilie"]
+  - name: Bärlauch-Nudeln
+    typ: veggie
+    beilage: nudeln
+    aufwand: schnell
+    monate: "3-4"
+    zutaten: ["500 g Nudeln", "2 Bund Bärlauch", "100 g Parmesan", "50 g Pinienkerne", "1 Zitrone"]
+  - name: Pfifferlinge mit Semmelknödeln
+    typ: veggie
+    beilage: knoedel
+    aufwand: mittel
+    monate: "7-9"
+    zutaten: ["500 g Pfifferlinge", "1 Zwiebeln", "200 ml Sahne", "1 Bund Petersilie", "250 g Knödelbrot", "3 Eier",
+              "250 ml Milch"]
+  - name: Kartoffelsuppe mit Wiener Würstchen
+    typ: fleisch
+    fleisch: schwein
+    beilage: suppe
+    aufwand: mittel
+    monate: "10-3"
+    tage: [Mo, Di, Mi, Do, Fr, Sa]
+    zutaten: ["1200 g Kartoffeln mehligkochend", "2 Karotten", "1 Stange Lauch", "1 Zwiebeln", "Gemüsebrühe",
+              "200 ml Sahne", "8 Wiener Würstchen", "Majoran", "1 Bund Petersilie"]
+  - name: Linseneintopf mit Brot
+    typ: veggie
+    beilage: suppe
+    aufwand: mittel
+    monate: "10-3"
+    tage: [Mo, Di, Mi, Do, Fr, Sa]
+    zutaten: ["300 g Tellerlinsen", "2 Karotten", "1 Stange Lauch", "400 g Kartoffeln festkochend", "1 Zwiebeln",
+              "Gemüsebrühe", "Essig", "1 Baguette"]
+  - name: Krautwickel mit Kartoffelpüree
+    typ: fleisch
+    fleisch: hack
+    beilage: kartoffelpueree
+    aufwand: aufwendig
+    monate: "10-3"
+    zutaten: ["1 Weißkohl", "500 g Hackfleisch gemischt", "1 Semmeln", "1 Eier", "1 Zwiebeln", "100 g Speckwürfel",
+              "Gemüsebrühe", "1200 g Kartoffeln mehligkochend", "250 ml Milch", "50 g Butter"]
+
+  # ---------- Neues ausprobieren
+  - name: Bibimbap
+    typ: fleisch
+    fleisch: rind
+    beilage: reis
+    aufwand: mittel
+    neu: true
+    zutaten: ["300 g Reis", "400 g Rinderhüftsteak", "200 g Spinat", "2 Karotten", "1 Gurke",
+              "200 g Champignons", "4 Eier", "Sojasoße", "Gochujang", "Sesam"]
+  - name: Falafel-Bowl
+    typ: veggie
+    beilage: bulgur
+    aufwand: schnell
+    neu: true
+    zutaten: ["2 Pck Falafel", "250 g Bulgur", "1 Gurke", "250 g Cherrytomaten", "500 g Naturjoghurt",
+              "1 Becher Hummus", "1 Bund Petersilie"]
+  - name: Ramen
+    typ: veggie
+    beilage: asianudeln
+    aufwand: mittel
+    neu: true
+    zutaten: ["400 g Ramen-Nudeln", "4 Eier", "400 g Tofu", "200 g Champignons", "1 Bund Frühlingszwiebeln",
+              "2 Pak Choi", "Sojasoße", "Miso-Paste", "Ingwer", "Gemüsebrühe"]
+  - name: Moussaka
+    typ: fleisch
+    fleisch: hack
+    beilage: kartoffeln
+    aufwand: aufwendig
+    neu: true
+    zutaten: ["500 g Hackfleisch gemischt", "2 Auberginen", "800 g Kartoffeln festkochend",
+              "1 Dose gehackte Tomaten", "500 ml Milch", "50 g Butter", "Mehl", "100 g Parmesan", "1 Zwiebeln", "Zimt"]
+  - name: Gemüse-Pad-Thai
+    typ: veggie
+    beilage: asianudeln
+    aufwand: schnell
+    neu: true
+    zutaten: ["250 g Reisbandnudeln", "4 Eier", "400 g Tofu", "1 Bund Frühlingszwiebeln", "200 g Mungobohnensprossen",
+              "2 Karotten", "75 g Erdnüsse", "1 Limette", "Sojasoße"]
+
+  # ---------- Samstag: Sparessen (einfach, günstig, gern Suppe/Eintopf). Weitere: Sa in "tage" (oben z. B. Kartoffelsuppe)
+  - name: Gemüsesuppe mit Brot
+    typ: veggie
+    beilage: suppe
+    aufwand: schnell
+    tage: [Sa]
+    zutaten: ["600 g Kartoffeln festkochend", "3 Karotten", "1 Stange Lauch", "200 g Knollensellerie", "1 Zwiebeln",
+              "200 g Erbsen (TK)", "Gemüsebrühe", "1 Bund Petersilie", "1 Baguette"]
+  - name: Pfannkuchen
+    typ: veggie
+    beilage: suess
+    aufwand: schnell
+    tage: [Sa]
+    zutaten: ["400 g Mehl", "750 ml Milch", "6 Eier", "2 Glas Apfelmus", "Zimt"]
+  - name: Bratkartoffeln mit Spiegelei
+    typ: veggie
+    beilage: bratkartoffeln
+    aufwand: schnell
+    tage: [Sa]
+    zutaten: ["1200 g Kartoffeln festkochend", "8 Eier", "2 Zwiebeln", "1 Gurke", "Essig"]
+  - name: Kartoffelpuffer mit Apfelmus
+    typ: veggie
+    beilage: kartoffeln
+    aufwand: mittel
+    tage: [Sa]
+    zutaten: ["1500 g Kartoffeln mehligkochend", "2 Zwiebeln", "3 Eier", "50 g Mehl", "2 Glas Apfelmus"]
+  - name: Hühnernudelsuppe
+    typ: fleisch
+    fleisch: haehnchen
+    beilage: suppe
+    aufwand: mittel
+    tage: [Sa]
+    zutaten: ["4 Hähnchenschenkel", "3 Karotten", "1 Stange Lauch", "200 g Knollensellerie", "1 Zwiebeln",
+              "250 g Suppennudeln", "1 Bund Petersilie", "Gemüsebrühe"]
+  - name: Erbseneintopf mit Würstchen
+    typ: fleisch
+    fleisch: schwein
+    beilage: suppe
+    aufwand: mittel
+    tage: [Sa]
+    zutaten: ["500 g Schälerbsen", "600 g Kartoffeln mehligkochend", "2 Karotten", "1 Stange Lauch", "1 Zwiebeln",
+              "6 Wiener Würstchen", "Gemüsebrühe", "Majoran"]
+
+  # ---------- Sonntag: Sonntagsessen (Braten & Co., darf aufwendig sein). Weitere: So in "tage" (oben Hackbraten, Gulasch)
+  - name: Schweinebraten mit Knödeln und Blaukraut
+    typ: fleisch
+    fleisch: schwein
+    beilage: knoedel
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["1500 g Schweinebraten", "2 Zwiebeln", "2 Karotten", "500 ml dunkles Bier", "Kümmel",
+              "2 Pck Kartoffelknödel", "1 Glas Rotkohl"]
+  - name: Rinderrouladen mit Kartoffelpüree und Rotkohl
+    typ: fleisch
+    fleisch: rind
+    beilage: kartoffelpueree
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["4 Rinderrouladen", "100 g Frühstücksspeck", "1 Glas Gewürzgurken", "2 Zwiebeln", "1 Karotten", "Senf",
+              "250 ml Rotwein", "Bratensoße", "1200 g Kartoffeln mehligkochend", "250 ml Milch", "50 g Butter",
+              "1 Glas Rotkohl"]
+  - name: Brathähnchen mit Ofenkartoffeln
+    typ: fleisch
+    fleisch: haehnchen
+    beilage: kartoffeln
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["1500 g ganzes Hähnchen", "1200 g Kartoffeln festkochend", "Paprikapulver", "Knoblauch", "1 Bund Rosmarin",
+              "1 Gurke", "1 Becher Schmand"]
+  - name: Putenrollbraten mit Kroketten
+    typ: fleisch
+    fleisch: pute
+    beilage: kroketten
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["1200 g Putenrollbraten", "2 Zwiebeln", "200 ml Sahne", "Bratensoße", "2 Pck Kroketten (TK)",
+              "400 g Erbsen (TK)", "4 Karotten"]
+  - name: Schnitzel mit Kartoffelsalat
+    typ: fleisch
+    fleisch: schwein
+    beilage: kartoffelsalat
+    aufwand: aufwendig
+    tage: [So]
+    zutaten: ["600 g Schweineschnitzel", "2 Eier", "Mehl", "Semmelbrösel", "1200 g Kartoffeln festkochend", "1 Zwiebeln",
+              "Gemüsebrühe", "Essig", "Senf", "1 Zitrone"]
+
+# Standard-Einkäufe: Knöpfe rechts in der Einkaufsliste (Display, höchstens 4) und im Dashboard.
+# Antippen setzt alles für die gewählte Woche auf die Liste, nochmal antippen nimmt es wieder runter.
+# Mengen werden NICHT mit der Personenzahl umgerechnet. Einheiten wie oben, dazu Laib, Kiste(n).
+standard:
+  - name: Brot
+    zutaten: ["1 Laib Brot"]
+  - name: Wurst
+    zutaten: ["200 g Salami", "200 g Schinken", "1 Streichwurst", "1 Pck Wiener Würstchen", "200 g Bierkugel"]
+  - name: Getränke
+    zutaten: ["4 Kisten Wasser"]
+  - name: Eier
+    zutaten: ["10 Eier"]          # 1 Packung = 10 Stück (Rührei); wird mit den Eiern aus den Gerichten zusammengezählt
+
+# Sortierung der Einkaufsliste (Reihenfolge = Weg durch den Laden)
+kategorien:
+  Obst & Gemüse: [Gurke, Zwiebeln, rote Zwiebeln, Karotten, Paprika, Knoblauch, Ingwer, Brokkoli, Limette, Zucchini,
+                  Aubergine, Auberginen, Kartoffeln mehligkochend, Kartoffeln festkochend, Champignons, Cherrytomaten,
+                  Kopfsalat, Eisbergsalat, Rucola, Spinat, Pak Choi, Frühlingszwiebeln, Mungobohnensprossen, Lauch,
+                  Petersilie, Salbei, Schnittlauch, Basilikum, Dill, Zitrone, Feldsalat, Chinakohl, Hokkaido-Kürbis,
+                  weißer Spargel, Bärlauch, Pfifferlinge, Weißkohl, Knollensellerie, Rosmarin]
+  Brot & Backwaren: [Brot, Semmeln, Baguette, Knödelbrot, Weizentortillas]
+  Fleisch & Fisch: [Hackfleisch gemischt, Hähnchenbrust, Putenbrust, Rindergulasch, Schweinefilet, Cordon bleu,
+                    Speckwürfel, Bratwürste, Rinderhüftsteak, Lachsfilet, Seelachsfilet, Kabeljaufilet, Wiener Würstchen,
+                    Salami, Schinken, Streichwurst, Bierkugel, Hähnchenschenkel, Schweinebraten,
+                    Rinderrouladen, Frühstücksspeck, ganzes Hähnchen, Putenrollbraten, Schweineschnitzel]
+  Kühlregal: [Sauce Hollandaise, Milch, Sahne, Butter, Eier, Schmand, Quark, Naturjoghurt, Feta, Parmesan, Bergkäse, geriebener Käse,
+              Spätzle, Gnocchi, Flammkuchenteig, Falafel, Hummus, Tofu]
+  Tiefkühl: [Pommes, Blattspinat (TK), Erbsen (TK), Fischstäbchen (TK), Rahmspinat (TK), Kroketten (TK)]
+  Nudeln, Reis & Konserven: [Spaghetti, Nudeln, Bandnudeln, Lasagneplatten, Reis, Risottoreis, Bulgur, rote Linsen,
+                             Ramen-Nudeln, Reisbandnudeln, Kartoffelknödel, gehackte Tomaten, passierte Tomaten,
+                             Kidneybohnen, Mais, Kokosmilch, Apfelmus, Pesto, Salsa, Erdnüsse, Mehl, Tellerlinsen,
+                             getrocknete Tomaten, Kürbiskerne, Pinienkerne, Suppennudeln, Schälerbsen, Rotkohl, Gewürzgurken]
+  Gewürze & Soßen: [Senf, Tomatenmark, Bratensoße, Paprikapulver, Currypulver, Currysoße, Rote Currypaste, Sojasoße,
+                    Muskat, Kreuzkümmel, Gemüsebrühe, Röstzwiebeln, Puderzucker, Semmelbrösel, Remoulade, Majoran, Essig, Gochujang, Sesam, Miso-Paste, Zimt, Kümmel]
+  Getränke: [Wasser, dunkles Bier, Rotwein]
+
+# Saison (Monate 1–12): frische Zutaten, die es außerhalb dieser Monate nicht oder nur schlecht gibt.
+# Mit "ersatz" wird die Zutat außerhalb der Saison ersetzt (Menge wie angegeben, für 4 Personen);
+# ohne Ersatz wird ein Gericht mit dieser Zutat außerhalb der Saison nicht eingeplant.
+saison:
+  Rucola: {monate: "5-10", ersatz: "1 Pck Feldsalat"}
+  Kopfsalat: {monate: "5-10", ersatz: "1 Pck Feldsalat"}
+  Eisbergsalat: {monate: "5-10", ersatz: "1 Chinakohl"}
+  Spinat: {monate: "3-5,9-11", ersatz: "1 Pck Blattspinat (TK)"}
+  Cherrytomaten: {monate: "6-9", ersatz: "1 Glas getrocknete Tomaten"}
+  Pak Choi: {monate: "6-10", ersatz: "1 Chinakohl"}
+  Zucchini: {monate: "6-10"}
+  Aubergine: {monate: "7-10"}
+  Auberginen: {monate: "7-10"}

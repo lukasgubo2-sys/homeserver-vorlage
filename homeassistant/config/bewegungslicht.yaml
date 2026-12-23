@@ -1,0 +1,49 @@
+# Bewegungslicht in zwei Fluren.
+#
+# Melder: 2 Bluetooth-Bewegungsmelder (BTHome, empfangen über HA-Bluetooth)
+#   binary_sensor.flur_bewegung        -> switch.licht_flur = Licht Flur
+#   binary_sensor.flur_2_bewegung -> switch.licht_flur_2 = Licht Flur 2
+#   Flur nur 07:00–24:00 (nachts nie), Flur 2 rund um die Uhr
+#
+# Ausschalten macht das Relais selbst (Auto-Aus im Gerät: beide 90 s; läuft
+# auch ohne HA). Ein erneutes "Ein" startet diesen Timer neu -> wer wieder
+# vorbeigeht, verlängert das Licht. Der Melder meldet "Bewegung" mindestens 60 s lang; eine neue
+# Meldung kommt erst nach "keine Bewegung".
+
+automation:
+  - id: bewegungslicht_flur
+    alias: Licht – Flur bei Bewegung
+    description: >-
+      Bewegungsmelder Flur schaltet das Flurlicht (Schalter 1) ein, 07:00–24:00.
+      Aus nach 90 s macht das Relais selbst.
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.flur_bewegung
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: time
+        after: "07:00:00"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.licht_flur
+
+  - id: bewegungslicht_flur_2
+    alias: Licht – Flur 2 bei Bewegung
+    description: >-
+      Bewegungsmelder Flur 2 schaltet das Licht (Schalter 2) ein, rund um die Uhr.
+      Aus nach 90 s macht das Relais selbst.
+    mode: queued
+    max: 3
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.flur_2_bewegung
+        from: "off"
+        to: "on"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.licht_flur_2

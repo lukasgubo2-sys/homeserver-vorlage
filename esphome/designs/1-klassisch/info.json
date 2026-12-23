@@ -1,0 +1,7 @@
+{
+  "titel": "Klassisch",
+  "stand": "1. Generation",
+  "text": "Die erste Generation: dunkelgraue Karten, Leiste unten, gelber Strich unter der gewählten Taste.",
+  "taste": [560, 330, 211, 46],
+  "farben": {"fenster": "0x232B33", "taste": "0x2E3A45", "text": "0xE8EAED", "blass": "0x9AA4AD", "akzent": "0xF9A825", "auf_akzent": "0x101418"}
+}

@@ -1,0 +1,112 @@
+# Bad (Zigbee, sensor.bad_temperatur): Fenster nach dem Duschen offen vergessen?
+# Es gibt keine Lüftung, nach dem Duschen wird das Fenster aufgemacht. Bleibt es offen, kühlt das Bad aus.
+#
+# Erkennung (Schwellen aus dem eigenen Temperaturverlauf ableiten): Die Temperatur liegt mindestens 2 K unter dem
+# Höchstwert der letzten 90 Minuten UND unter 20,8 °C. Beim Duschen steigt sie auf 22–23,6 °C, bei offenem
+# Fenster fällt sie dann um etwa 0,05–0,1 K pro Minute. Die Nachtabsenkung (morgens bis 19,4 °C) ist viel
+# langsamer und löst nicht aus.
+# Nur, wenn es draußen unter 16 °C hat (im Sommer ist offen egal).
+#
+# Warnung = input_boolean.bad_fenster_warnung:
+#   - Hinweis auf dem Display (Startseite/Hinweise, antippen = Fenster ist zu)
+#   - untere Wohnzimmerlampe pulsiert rot (lampensignal.yaml, abschaltbar mit input_boolean.bad_fenster_lampe)
+#   - endet von selbst, sobald es wieder 0,2 K wärmer ist als der Tiefstwert (Fenster zu, Heizung holt auf;
+#     im Verlauf meist 10–50 min nach dem Tiefstwert; mit 0,4 K waren es bis 4,5 h), spätestens nach 12 Stunden
+#   - oder von Hand: Hinweis antippen, Szene/Aus/Taste "Signal aus" auf der Display-Seite Licht (script.lampensignal_beenden)
+
+input_boolean:
+  bad_fenster_warnung: {name: Bad – Fenster offen? (Warnung), icon: mdi:window-open-variant}
+  bad_fenster_lampe: {name: Bad-Fenster offen – Wohnzimmerlampe pulsiert rot, icon: mdi:lightbulb-alert}
+
+input_number:
+  bad_fenster_tiefstwert:
+    name: Bad – Tiefstwert seit der Warnung
+    min: 0
+    max: 40
+    step: 0.01
+    mode: box
+    unit_of_measurement: °C
+    icon: mdi:thermometer-low
+
+sensor:
+  - platform: statistics
+    name: Bad Temperatur Maximum 90 min
+    unique_id: bad_temperatur_maximum_90_min
+    entity_id: sensor.bad_temperatur
+    state_characteristic: value_max
+    max_age: {minutes: 90}
+    sampling_size: 500
+    keep_last_sample: true   # der Sensor meldet nur bei Änderung, oft nur alle 15 min
+    precision: 2
+
+template:
+  - binary_sensor:
+      - name: Bad Fenster offen Verdacht
+        unique_id: bad_fenster_offen_verdacht
+        icon: mdi:window-open-variant
+        state: >-
+          {%- set t = states('sensor.bad_temperatur') | float(none) -%}
+          {%- set m = states('sensor.bad_temperatur_maximum_90_min') | float(none) -%}
+          {{ t is not none and m is not none and t <= m - 2.0 and t < 20.8 }}
+        attributes:
+          abfall: >-
+            {%- set t = states('sensor.bad_temperatur') | float(none) -%}
+            {%- set m = states('sensor.bad_temperatur_maximum_90_min') | float(none) -%}
+            {{ (m - t) | round(1) if t is not none and m is not none else none }}
+
+automation:
+  - id: bad_fenster_warnung_an
+    alias: Bad – Warnung, wenn es nach dem Lüften zu kalt wird
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.bad_fenster_offen_verdacht
+        from: "off"
+        to: "on"
+    conditions:
+      - condition: numeric_state
+        entity_id: sensor.waermepumpe_aussentemperatur
+        below: 16
+      - condition: state
+        entity_id: input_boolean.bad_fenster_warnung
+        state: "off"
+    actions:
+      - action: input_number.set_value
+        target: {entity_id: input_number.bad_fenster_tiefstwert}
+        data:
+          value: "{{ states('sensor.bad_temperatur') | float(0) }}"
+      - action: input_boolean.turn_on
+        target: {entity_id: input_boolean.bad_fenster_warnung}
+
+  - id: bad_fenster_warnung_aus
+    alias: Bad – Warnung beenden, wenn es wieder wärmer wird
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.bad_temperatur
+        not_to: ["unknown", "unavailable"]
+        id: temp
+      - trigger: state
+        entity_id: input_boolean.bad_fenster_warnung
+        to: "on"
+        for: "12:00:00"
+        id: zeit
+    conditions:
+      - condition: state
+        entity_id: input_boolean.bad_fenster_warnung
+        state: "on"
+    actions:
+      - variables:
+          t: "{{ states('sensor.bad_temperatur') | float(0) }}"
+          tief: "{{ states('input_number.bad_fenster_tiefstwert') | float(0) }}"
+      - choose:
+          - conditions: "{{ trigger.id == 'zeit' or t >= tief + 0.2 }}"
+            sequence:
+              - action: input_boolean.turn_off
+                target: {entity_id: input_boolean.bad_fenster_warnung}
+          - conditions: "{{ t < tief }}"
+            sequence:
+              - action: input_number.set_value
+                target: {entity_id: input_number.bad_fenster_tiefstwert}
+                data:
+                  value: "{{ t }}"

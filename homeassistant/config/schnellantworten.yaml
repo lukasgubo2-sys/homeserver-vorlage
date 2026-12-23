@@ -1,0 +1,66 @@
+# Schnellantworten (Sätze: custom_sentences/de/schnellantworten.yaml). Sofortige, feste Antworten aus den Sensoren,
+# vorlesbar (Einheiten ausgeschrieben, Komma). Kein Schalten. Fehlt ein Wert, sagt HA das, statt zu raten.
+# Nach Änderungen: intent_script.reload.
+intent_script:
+  SchnellTemperatur:
+    speech:
+      text: >-
+        {% set r = {'wohnzimmer': ['sensor.wohnzimmer_temperatur', 'sensor.wohnzimmer_luftfeuchtigkeit', 'Im Wohnzimmer'],
+                    'bad': ['sensor.bad_temperatur', 'sensor.bad_luftfeuchtigkeit', 'Im Bad'],
+                    'schlafzimmer': ['sensor.schlafzimmer_temperatur', 'sensor.schlafzimmer_luftfeuchtigkeit', 'Im Schlafzimmer'],
+                    'person1': ['sensor.person1_wohnzimmer_temperatur', 'sensor.person1_wohnzimmer_luftfeuchtigkeit', 'In Person1 Zimmer'],
+                    'person1_bett': ['sensor.person1_bett_temperatur', 'sensor.person1_bett_luftfeuchtigkeit', 'An Person1 Bett']}[raum] %}
+        {% set t = states(r[0]) %}{% set f = states(r[1]) %}
+        {% if is_number(t) %}{{ r[2] }} sind es {{ '%.1f' | format(t | float) | replace('.', ',') }} Grad
+        {%- if is_number(f) %} bei {{ f | float | round(0) | int }} Prozent Luftfeuchtigkeit{% endif %}.
+        {%- else %}{{ r[2] }} habe ich gerade keinen Messwert.{% endif %}
+  SchnellAussen:
+    speech:
+      text: >-
+        {% set t = states('sensor.aussen_temperatur') %}{% set t = t if is_number(t) else states('sensor.waermepumpe_aussentemperatur') %}
+        {% if is_number(t) %}Draußen sind es {{ '%.1f' | format(t | float) | replace('.', ',') }} Grad.
+        {%- else %}Für draußen habe ich gerade keinen Messwert.{% endif %}
+  SchnellWarmwasser:
+    speech:
+      text: >-
+        {% set t = states('sensor.waermepumpe_ww_speichertemperatur') %}
+        {% if is_number(t) %}Der Warmwasserspeicher hat {{ t | float | round(0) | int }} Grad
+        {%- if t | float < 40 %}, das ist wenig, das Wasser wird bald nur noch lauwarm{% endif %}.
+        {%- else %}Vom Warmwasserspeicher habe ich gerade keinen Messwert.{% endif %}
+  SchnellStromkosten:
+    speech:
+      text: >-
+        {% macro euro(x) %}{{ '%.2f' | format(x | float) | replace('.', ',') }} Euro{% endmacro %}
+        {% if tag == 'gestern' %}
+          {% set k = state_attr('sensor.stromkosten_heute', 'gestern') %}{% set w = state_attr('sensor.waermepumpe_kosten_heute', 'gestern') %}
+          {% if is_number(k) and k | float > 0 %}Gestern hat der Strom aus dem Netz {{ euro(k) }} gekostet
+          {%- if is_number(w) and w | float > 0 %}, davon die Wärmepumpe {{ euro(w) }}{% endif %}.
+          {%- else %}Für gestern habe ich keine Stromkosten.{% endif %}
+        {% else %}
+          {% set k = states('sensor.stromkosten_heute') %}{% set w = states('sensor.waermepumpe_kosten_heute') %}
+          {% if is_number(k) %}Heute bisher {{ euro(k) }} für Strom aus dem Netz
+          {%- if is_number(w) %}, davon die Wärmepumpe {{ euro(w) }}{% endif %}.
+          {%- else %}Die Stromkosten von heute habe ich gerade nicht.{% endif %}
+        {% endif %}
+  SchnellStromJetzt:
+    speech:
+      text: >-
+        {% set n = states('sensor.netzleistung_gesamt') %}{% set wp = states('sensor.waermepumpe_messzange_leistung') %}
+        {% if not is_number(n) %}Den Stromzähler kann ich gerade nicht lesen.
+        {% elif n | float < 0 %}Wir speisen gerade {{ (-(n | float)) | round(0) | int }} Watt ins Netz ein.
+        {% else %}Gerade {{ n | float | round(0) | int }} Watt aus dem Netz
+        {%- if is_number(wp) and wp | float > 100 %}, davon die Wärmepumpe {{ wp | float | round(0) | int }} Watt{% endif %}.{% endif %}
+  SchnellWaermepumpe:
+    speech:
+      text: >-
+        {% set p = states('sensor.waermepumpe_messzange_leistung') %}
+        {% set h = states('sensor.waermepumpe_arbeitszahl_heute') %}{% set g = states('sensor.waermepumpe_arbeitszahl_gestern') %}
+        {% set k = states('sensor.waermepumpe_kosten_heute') %}
+        {% set z = namespace(t=[]) %}
+        {% if is_number(p) %}{% set z.t = z.t + ['Die Wärmepumpe läuft gerade mit ' ~ (p | float | round(0) | int) ~ ' Watt.'
+             if p | float > 100 else 'Die Wärmepumpe steht gerade.'] %}{% endif %}
+        {% if is_number(h) %}{% set z.t = z.t + ['Arbeitszahl heute ' ~ ('%.1f' | format(h | float) | replace('.', ','))
+             ~ ((', gestern ' ~ ('%.1f' | format(g | float) | replace('.', ','))) if is_number(g) else '') ~ '.'] %}
+        {% elif is_number(g) %}{% set z.t = z.t + ['Arbeitszahl gestern ' ~ ('%.1f' | format(g | float) | replace('.', ',')) ~ '.'] %}{% endif %}
+        {% if is_number(k) %}{% set z.t = z.t + ['Sie hat heute ' ~ ('%.2f' | format(k | float) | replace('.', ',')) ~ ' Euro gekostet.'] %}{% endif %}
+        {{ z.t | join(' ') if z.t else 'Von der Wärmepumpe habe ich gerade keine Werte.' }}

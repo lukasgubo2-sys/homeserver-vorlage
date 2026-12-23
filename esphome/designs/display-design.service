@@ -1,0 +1,6 @@
+[Unit]
+Description=Gewähltes Display-Design aufspielen
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/homeserver/esphome/designs/design.py auftrag

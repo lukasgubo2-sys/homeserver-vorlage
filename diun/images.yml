@@ -1,0 +1,16 @@
+# Dienste mit fester Versionsnummer: Deren Tag ändert sich nie, also nach neuen Versionsnummern schauen.
+# Beim Umstieg auf eine neue Nebenversion hier und in messdaten/docker-compose.yml ändern.
+- name: docker.io/grafana/grafana:13.4
+  watch_mode: all   # alle Tags ansehen
+  sort_tags: semver
+  max_tags: 1
+  include_tags:
+    - ^\d+\.\d+$
+  metadata: {ctn_names: grafana}
+- name: docker.io/library/influxdb:2.10
+  watch_mode: all   # alle Tags ansehen
+  sort_tags: semver
+  max_tags: 1
+  include_tags:
+    - ^2\.\d+$
+  metadata: {ctn_names: influxdb}

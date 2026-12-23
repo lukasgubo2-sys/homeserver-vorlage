@@ -1,0 +1,117 @@
+# Urlaubsmodus: täuscht vor, dass jemand zuhause ist (Licht geht unregelmäßig an und aus).
+# An/aus: input_boolean.urlaubsmodus (Display → Licht → Taste "Urlaub", Dashboard "Zuhause" → Räume → Wohnzimmer).
+# Den Tagesplan würfelt licht/urlaubsplan.py: morgens im Dunkeln, abends von der Dämmerung bis zur Schlafenszeit
+# mit wechselnden Szenen und kurzen Pausen, Person1s Zimmer zwischendurch und zuletzt ("geht ins Bett").
+# Geschaltet wird nur, wenn sich der Plan ändert – von Hand schalten geht also weiterhin.
+# Ende: von Hand, oder von selbst, wenn nach mindestens 6 Stunden ohne jemanden wieder jemand heimkommt.
+
+input_boolean:
+  urlaubsmodus:
+    name: Urlaubsmodus
+    icon: mdi:palm-tree
+
+command_line:
+  - sensor:
+      name: Urlaubsplan
+      unique_id: urlaubsplan
+      icon: mdi:calendar-clock
+      command: >-
+        python3 /config/licht/urlaubsplan.py
+        {{ as_local(as_datetime(state_attr('sun.sun', 'next_rising'))).strftime('%H:%M') }}
+        {{ as_local(as_datetime(state_attr('sun.sun', 'next_setting'))).strftime('%H:%M') }}
+      value_template: "{{ value_json.datum }}"
+      json_attributes: [wohnzimmer, person1]
+      scan_interval: 1800
+
+template:
+  # Was der Plan gerade will. "inaktiv" = Urlaubsmodus aus
+  - triggers:
+      - trigger: time_pattern
+        minutes: "*"
+      - trigger: state
+        entity_id:
+          - input_boolean.urlaubsmodus
+          - sensor.urlaubsplan
+      - trigger: homeassistant
+        event: start
+      - trigger: event
+        event_type: event_template_reloaded
+    variables:
+      an: "{{ is_state('input_boolean.urlaubsmodus', 'on') and states('sensor.urlaubsplan') == now().date() | string }}"
+      uhr: "{{ now().strftime('%H:%M') }}"
+    sensor:
+      - name: Urlaubsmodus Wohnzimmer
+        unique_id: urlaubsmodus_wohnzimmer
+        icon: mdi:ceiling-light
+        state: >-
+          {%- set ns = namespace(w='aus') -%}
+          {%- for b in state_attr('sensor.urlaubsplan', 'wohnzimmer') or [] if b.von <= uhr < b.bis %}{% set ns.w = b.was %}{% endfor -%}
+          {{ ns.w if an else 'inaktiv' }}
+      - name: Urlaubsmodus Person1 Zimmer
+        unique_id: urlaubsmodus_person1
+        icon: mdi:lamp
+        state: >-
+          {%- set ns = namespace(w='aus') -%}
+          {%- for b in state_attr('sensor.urlaubsplan', 'person1') or [] if b.von <= uhr < b.bis %}{% set ns.w = b.was %}{% endfor -%}
+          {{ ns.w if an else 'inaktiv' }}
+
+automation:
+  - id: urlaubsmodus_wohnzimmer_schalten
+    alias: Urlaubsmodus – Wohnzimmerlampe nach Plan
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.urlaubsmodus_wohnzimmer
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state.state != trigger.from_state.state }}"
+      - "{{ trigger.to_state.state in ['Fernsehen', 'Stimmung', 'Standard', 'aus'] }}"
+    actions:
+      - if: "{{ trigger.to_state.state == 'aus' }}"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.wohnzimmerlampe
+        else:
+          - action: scene.turn_on
+            target:
+              # die Szene "Stimmung" hieß früher "Lesen", ihre Kennung ist geblieben
+              entity_id: >-
+                {{ {'Fernsehen': 'scene.wohnzimmerlampe_fernsehen', 'Stimmung': 'scene.wohnzimmerlampe_lesen',
+                    'Standard': 'scene.wohnzimmerlampe_standard'}[trigger.to_state.state] }}
+
+  - id: urlaubsmodus_person1_schalten
+    alias: Urlaubsmodus – Person1s Zimmer nach Plan
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.urlaubsmodus_person1_zimmer
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state.state != trigger.from_state.state }}"
+      - "{{ trigger.to_state.state in ['an', 'aus'] }}"
+    actions:
+      - action: "light.turn_{{ 'on' if trigger.to_state.state == 'an' else 'off' }}"
+        target:
+          entity_id: light.wohnzimmer   # Lampengruppe in Person1s Zimmer
+
+  - id: urlaubsmodus_heimkehr
+    alias: Urlaubsmodus – beenden, wenn wieder jemand heimkommt
+    description: Nur wenn vorher mindestens 6 Stunden niemand da war (kurz etwas Vergessenes holen beendet ihn nicht).
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: zone.home
+        from: "0"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.urlaubsmodus
+        state: "on"
+      - "{{ trigger.to_state is not none and trigger.to_state.state | int(0) > 0 }}"
+      - "{{ now() - trigger.from_state.last_changed > timedelta(hours=6) }}"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.urlaubsmodus
+      - action: notify.mobile_app_handy_person1
+        data:
+          title: Urlaubsmodus beendet
+          message: Es ist wieder jemand zuhause, deshalb schaltet das Licht nicht mehr von selbst.

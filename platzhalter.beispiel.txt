@@ -1,0 +1,47 @@
+# Vorlage: als platzhalter-werte.txt kopieren, Werte eintragen, dann: python3 tools/platzhalter.py --einsetzen
+# platzhalter-werte.txt steht in der .gitignore und gehört in kein öffentliches Repo.
+# Nicht Gebrauchtes leer lassen. Alle Adressen im Router als feste Adresse vergeben.
+
+# --- Heimnetz
+# Adresse des Servers (ip -4 addr)
+SERVER_IP=
+# Router, z. B. 192.168.1.1
+ROUTER_IP=
+# ESP32-Display
+DISPLAY_IP=
+# Steckdose für die Weihnachtsbeleuchtung (nur Kommentar in weihnachtsstern.yaml)
+STERN_IP=
+# Windows-PC (Open WebUI, Backup-Ziel): Adresse und Netzwerkname
+PC_IP=
+PC_NAME=
+
+# --- Server
+# Linux-Benutzer auf dem Server
+BENUTZER=
+# Name aus: ls /dev/serial/by-id/   (Zigbee-Stick)
+ZIGBEE_STICK=
+# Laptop: Name des Netzteils (ls /sys/class/power_supply), nur für die Meldung "Netzteil ausgesteckt"
+NETZTEIL=
+# Name des Leistungssensors (grep . /sys/class/hwmon/hwmon*/power*_label), falls der Rechner einen hat
+LEISTUNG_LABEL=
+# Bluetooth-Adapter der Musikanlage, Format AA:BB:CC:DD:EE:FF (bluetoothctl devices)
+BT_MAC=
+
+# --- Wärmepumpe: Kurzname der Integration in Home Assistant (steht in der Adresse ihrer Seite hinter domain=)
+WP_INTEGRATION=
+
+# --- KI-Rechner (Ollama, Whisper, Piper), Tailscale-Adresse 100.x.y.z oder Heimnetz-Adresse
+KI_TAILSCALE_IP=
+
+# --- Müllkalender (nur wenn der Landkreis AWIDO nutzt)
+# Kürzel aus awido.cubefour.de/Customer/<kürzel>/
+AWIDO_KUNDE=
+# Ort für die Termine des Umweltmobils
+ORT=
+
+# --- Angezeigte Namen der Personen (Entitäts-IDs bleiben person1 … person5)
+PERSON1=
+PERSON2=
+PERSON3=
+PERSON4=
+PERSON5=

@@ -1,0 +1,133 @@
+# Nur Konfiguration kommt ins Repo - keine Passwoerter, Datenbanken, Medien oder Caches.
+# Prinzip: alles ignorieren, dann gezielt freigeben.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/LICENSE
+!/platzhalter.beispiel.txt
+!/docs/
+!/tools/
+!/adguard/
+!/airplay/
+!/backup/
+!/diun/
+!/esphome/
+!/homeassistant/
+!/homepage/
+!/immich/
+!/jdownloader/
+!/jellyfin/
+!/ki-assistent/
+!/messdaten/
+!/music-assistant/
+!/tailscale/
+!/uptime-kuma/
+
+# --- Eigene Werte und Zugangsdaten: nie ins Repo
+/platzhalter-werte.txt
+.env
+.backup-env
+.restic-passwort
+.ha-token
+.influx-lesetoken
+.awido-oid
+.adguard-login
+.kuma-login
+.ntfy-thema
+secrets.yaml
+__pycache__/
+
+# --- AdGuard Home (Konfig enthält Passwort-Hash, ./work Statistiken)
+/adguard/*
+!/adguard/docker-compose.yml
+
+# --- Backup
+/backup/bin/
+
+# --- Diun
+/diun/*
+!/diun/docker-compose.yml
+!/diun/images.yml
+!/diun/env.example
+
+# --- ESPHome (das laufende Design wird nach config/ erzeugt, Quelle: esphome/designs/)
+/esphome/*
+!/esphome/docker-compose.yml
+!/esphome/env.example
+!/esphome/designs/
+!/esphome/simulator/
+/esphome/simulator/arbeit/
+!/esphome/config/
+/esphome/config/*
+!/esphome/config/secrets.example.yaml
+
+# --- Home Assistant
+/homeassistant/*
+!/homeassistant/docker-compose.yml
+!/homeassistant/tools/
+!/homeassistant/dashboards/
+!/homeassistant/config/
+/homeassistant/config/*
+!/homeassistant/config/*.yaml
+!/homeassistant/config/custom_sentences/
+!/homeassistant/config/custom_templates/
+!/homeassistant/config/diashow/
+!/homeassistant/config/display/
+!/homeassistant/config/essen/
+!/homeassistant/config/licht/
+/homeassistant/config/essen/plan.json*
+/homeassistant/config/secrets.yaml
+
+# --- Homepage
+/homepage/*
+!/homepage/docker-compose.yml
+!/homepage/env.example
+!/homepage/config/
+/homepage/config/logs/
+
+# --- Immich (Fotos, Datenbank, KI-Modelle bleiben draußen)
+/immich/*
+!/immich/docker-compose.yml
+!/immich/env.example
+!/immich/ipp-config.json
+
+# --- JDownloader (Einstellungen, Linklisten, Anmeldung in ./config bleiben draußen)
+/jdownloader/*
+!/jdownloader/docker-compose.yml
+!/jdownloader/env.example
+!/jdownloader/sortierer/
+
+# --- Jellyfin
+/jellyfin/*
+!/jellyfin/docker-compose.yml
+
+# --- KI-Assistent
+/ki-assistent/*
+!/ki-assistent/*.md
+!/ki-assistent/*.yaml
+!/ki-assistent/tools/
+
+# --- Messdaten (InfluxDB + Grafana)
+/messdaten/*
+!/messdaten/docker-compose.yml
+!/messdaten/env.example
+!/messdaten/grafana/
+/messdaten/grafana/*
+!/messdaten/grafana/tools/
+!/messdaten/grafana/provisioning/
+!/messdaten/grafana/dashboards/
+
+# --- Music Assistant (Einstellungen und Spotify-Anmeldung in ./data bleiben draußen)
+/music-assistant/*
+!/music-assistant/docker-compose.yml
+!/music-assistant/tools/
+
+# --- Tailscale (Anmeldezustand in ./state bleibt draußen)
+/tailscale/*
+!/tailscale/docker-compose.yml
+
+# --- Uptime Kuma
+/uptime-kuma/*
+!/uptime-kuma/docker-compose.yml
+!/uptime-kuma/tools/

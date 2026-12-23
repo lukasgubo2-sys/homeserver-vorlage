@@ -1,0 +1,8 @@
+[Unit]
+Description=Display-Design wechseln (Auswahl-Datei von Home Assistant)
+
+[Path]
+PathChanged=%h/homeserver/homeassistant/config/.display-design
+
+[Install]
+WantedBy=default.target

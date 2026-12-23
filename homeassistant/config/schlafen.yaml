@@ -1,0 +1,134 @@
+# Person1 geht schlafen: ein Knopf (Handy-Kurzbefehl "Schlafen gehen", HA-App -> Skript ausführen).
+# - Licht in Person1s Zimmer aus (Lampengruppe und LED-Streifen)
+# - Klima-Automatik an und sofort im Nachtmodus (input_boolean.person1_schlaeft -> sensor.klima_person1_modus = nacht),
+#   eine Pause nach Handbedienung wird aufgehoben -> Zimmer auf "Ziel Nacht"
+# - Steckdose Schreibtisch aus, sobald der PC aus ist (unter 15 W; wartet bis 10 min aufs Herunterfahren,
+#   sonst Hinweis aufs Handy und die Steckdose bleibt an)
+# DAS LETZTE GEWINNT: Ein Kurzbefehl schaltet sofort um, die nächste feste Uhrzeit der Klima-Automatik
+# (Nacht ab / Tag ab) schaltet wieder nach Plan (beendet "Person1 schläft" und "Person1 wach").
+# "Person1 schläft" endet außerdem beim Weggehen.
+#
+# Person1 steht auf: Kurzbefehl "Aufstehen" (script.person1_aufstehen)
+# - "Person1 schläft" aus, "Person1 wach" an -> Klima-Automatik sofort im Tagmodus (auch vor der Aufstehzeit),
+#   Pause nach Handbedienung aufgehoben
+# - Steckdose Schreibtisch an, LED-Streifen blau (wartet auf den linken Streifen, der an der Steckdose hängt)
+
+input_boolean:
+  person1_schlaeft:
+    name: Person1 schläft
+    icon: mdi:sleep
+  person1_wach:
+    name: Person1 wach (Tag erzwingen)
+    icon: mdi:weather-sunny
+
+script:
+  person1_schlafen_gehen:
+    alias: Person1 – Schlafen gehen
+    description: >-
+      Licht in Person1s Zimmer aus, Klima-Automatik im Nachtmodus, Steckdose Schreibtisch aus, sobald der PC
+      aus ist. Für den Handy-Kurzbefehl "Schlafen gehen".
+    icon: mdi:bed-clock
+    mode: single
+    sequence:
+      - action: light.turn_off
+        target:
+          entity_id:
+            - light.wohnzimmer
+            - light.lichtpanel
+            - light.leuchtleiste
+            - light.led_schreibtisch
+        continue_on_error: true
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.person1_wach
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.person1_schlaeft
+      # Pause nach Handbedienung (z. B. abends von Hand 23 °C) aufheben -> Automatik regelt aufs Nacht-Ziel
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.klima_person1_pause_bis
+        data:
+          timestamp: "{{ now().timestamp() | int }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.klima_person1_automatik
+      # PC fährt evtl. gerade herunter -> bis 10 min warten
+      - wait_template: "{{ states('sensor.steckdose_schreibtisch_leistung') | float(999) < 15 }}"
+        timeout: "00:10:00"
+        continue_on_timeout: true
+      - if: "{{ states('sensor.steckdose_schreibtisch_leistung') | float(999) < 15 }}"
+        then:
+          - action: switch.turn_off
+            target:
+              entity_id: switch.steckdose_schreibtisch
+        else:
+          - action: notify.mobile_app_handy_person1
+            data:
+              title: Schlafen gehen
+              message: >-
+                Der PC läuft noch ({{ states('sensor.steckdose_schreibtisch_leistung') | float(0) | round(0) | int }} W),
+                die Steckdose Schreibtisch bleibt an. Licht ist aus, Klimaanlage im Nachtmodus.
+
+  person1_aufstehen:
+    alias: Person1 – Aufstehen
+    description: >-
+      Klima-Automatik sofort im Tagmodus, Steckdose Schreibtisch an, LED-Streifen blau (falls aus).
+      Für den Handy-Kurzbefehl "Aufstehen".
+    icon: mdi:weather-sunset-up
+    mode: single
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.person1_schlaeft
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.person1_wach
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.klima_person1_pause_bis
+        data:
+          timestamp: "{{ now().timestamp() | int }}"
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.klima_person1_automatik
+      - action: switch.turn_on
+        target:
+          entity_id: switch.steckdose_schreibtisch
+      # LED nur einschalten, wenn sie aus ist (eine selbst gewählte Farbe bleibt)
+      - if:
+          - condition: state
+            entity_id: light.led_schreibtisch
+            state: "off"
+        then:
+          - wait_template: "{{ states('light.led_schreibtisch_links') not in ['unavailable', 'unknown'] }}"
+            timeout: "00:02:00"
+            continue_on_timeout: true
+          - delay: 2
+          - action: light.turn_on
+            target:
+              entity_id: light.led_schreibtisch
+            data:
+              rgb_color: [0, 0, 255]
+              brightness: 255
+
+automation:
+  - id: person1_schlaeft_ende
+    alias: Person1 – Schlafen/Aufstehen beenden (feste Uhrzeit oder weggegangen)
+    description: >-
+      Das Letzte gewinnt: Zu "Nacht ab" und "Tag ab" der Klima-Automatik gehen "Person1 schläft" und
+      "Person1 wach" aus, dann gilt wieder die Uhrzeit. Beim Weggehen endet "Person1 schläft".
+    mode: single
+    triggers:
+      - trigger: time
+        at: input_datetime.klima_person1_tag_ab
+      - trigger: time
+        at: input_datetime.klima_person1_nacht_ab
+      - trigger: state
+        entity_id: binary_sensor.person1_unterwegs
+        to: "on"
+        id: weg
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: "{{ ['input_boolean.person1_schlaeft'] if trigger.id == 'weg' else ['input_boolean.person1_schlaeft', 'input_boolean.person1_wach'] }}"

@@ -1,0 +1,57 @@
+# Licht in Person1s Zimmer: 2 LED-Streifen am Schreibtisch: links (hinter dem Schreibtisch)
+# und rechts (am Raumteilerschrank). Sie gehören zusammen -> Gruppe light.led_schreibtisch schaltet
+# beide gleichzeitig (Dashboards, Automationen); einzeln: light.led_schreibtisch_links/_rechts.
+# Die Gruppe kann den Lampen des Zimmers (Gruppe light.wohnzimmer: Lichtpanel + Leuchtleiste) folgen.
+# Kopplung nur in eine Richtung (Zimmerlicht -> LED): den Streifen kann man trotzdem jederzeit einzeln
+# schalten und umfärben; bei der nächsten Änderung an den Zimmerlampen übernimmt er wieder deren Zustand.
+
+light:
+  - platform: group
+    name: LED Schreibtisch
+    unique_id: led_schreibtisch_gruppe
+    entities:
+      - light.led_schreibtisch_links
+      - light.led_schreibtisch_rechts
+
+input_boolean:
+  led_schreibtisch_folgt_zimmerlicht:
+    name: LED Schreibtisch folgt Zimmerlicht
+    icon: mdi:link-variant
+
+automation:
+  - id: led_schreibtisch_folgt_zimmerlicht
+    alias: Licht – LED-Streifen Schreibtisch folgt Zimmerlicht
+    description: >-
+      Gehen die Zimmerlampen in Person1s Zimmer an/aus oder ändern Farbe/Helligkeit (App, Dimmer, Szene),
+      macht der LED-Streifen dasselbe. Abschaltbar über "LED Schreibtisch folgt Zimmerlicht".
+    mode: restart
+    triggers:
+      # ohne from/to: löst auch bei Farb- und Helligkeitsänderungen aus
+      - trigger: state
+        entity_id: light.wohnzimmer
+    conditions:
+      - condition: state
+        entity_id: input_boolean.led_schreibtisch_folgt_zimmerlicht
+        state: "on"
+      # nicht beim HA-Start bzw. wenn die Lampen-Bridge kurz weg ist
+      - "{{ trigger.from_state is not none and trigger.from_state.state not in ['unavailable', 'unknown'] }}"
+      - "{{ trigger.to_state.state in ['on', 'off'] }}"
+    actions:
+      # Manche Lampen melden Übergänge in mehreren Schritten -> kurz warten, dann nur den Endstand übernehmen
+      - delay: 1
+      - if:
+          - condition: state
+            entity_id: light.wohnzimmer
+            state: "off"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.led_schreibtisch
+        else:
+          - action: light.turn_on
+            target:
+              entity_id: light.led_schreibtisch
+            data:
+              # bei weißem Licht (Farbtemperatur) rechnet HA den passenden RGB-Ton aus
+              rgb_color: "{{ (state_attr('light.wohnzimmer', 'rgb_color') or [255, 180, 110]) | list }}"
+              brightness: "{{ state_attr('light.wohnzimmer', 'brightness') | int(255) }}"

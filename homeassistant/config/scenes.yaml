@@ -1,0 +1,251 @@
+- id: wohnzimmerlampe_fernsehen
+  name: Wohnzimmerlampe Fernsehen
+  entities:
+    light.wohnzimmer_oben_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: hs
+      brightness: 46
+      color_temp_kelvin:
+      hs_color:
+      - 33
+      - 100
+      rgb_color:
+      - 255
+      - 140
+      - 0
+      xy_color:
+      - 0.596
+      - 0.388
+      friendly_name: Wohnzimmerlampe oben links
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_oben_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: hs
+      brightness: 26
+      color_temp_kelvin:
+      hs_color:
+      - 33
+      - 100
+      rgb_color:
+      - 255
+      - 140
+      - 0
+      xy_color:
+      - 0.596
+      - 0.388
+      friendly_name: Wohnzimmerlampe oben rechts
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_unten_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode:
+      brightness:
+      color_temp_kelvin:
+      hs_color:
+      rgb_color:
+      xy_color:
+      friendly_name: Wohnzimmerlampe unten links
+      supported_features: 0
+      state: 'off'
+    light.wohnzimmer_unten_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode:
+      brightness:
+      color_temp_kelvin:
+      hs_color:
+      rgb_color:
+      xy_color:
+      friendly_name: Wohnzimmerlampe unten rechts
+      supported_features: 0
+      state: 'off'
+  icon: mdi:television
+  metadata: {}
+- id: wohnzimmerlampe_lesen
+  name: Wohnzimmerlampe Stimmung
+  entities:
+    light.wohnzimmer_oben_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: hs
+      brightness: 102
+      color_temp_kelvin:
+      hs_color:
+      - 219
+      - 50.2
+      rgb_color:
+      - 127
+      - 172
+      - 255
+      xy_color:
+      - 0.208
+      - 0.217
+      friendly_name: Wohnzimmerlampe oben links
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_oben_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: hs
+      brightness: 102
+      color_temp_kelvin:
+      hs_color:
+      - 219
+      - 50.2
+      rgb_color:
+      - 127
+      - 172
+      - 255
+      xy_color:
+      - 0.208
+      - 0.217
+      friendly_name: Wohnzimmerlampe oben rechts
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_unten_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode:
+      brightness:
+      color_temp_kelvin:
+      hs_color:
+      rgb_color:
+      xy_color:
+      friendly_name: Wohnzimmerlampe unten links
+      supported_features: 0
+      state: 'off'
+    light.wohnzimmer_unten_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode:
+      brightness:
+      color_temp_kelvin:
+      hs_color:
+      rgb_color:
+      xy_color:
+      friendly_name: Wohnzimmerlampe unten rechts
+      supported_features: 0
+      state: 'off'
+  icon: mdi:palette
+  metadata: {}
+- id: wohnzimmerlampe_standard
+  name: Wohnzimmerlampe Standard
+  entities:
+    light.wohnzimmer_oben_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: color_temp
+      brightness: 153
+      color_temp_kelvin: 2700
+      hs_color:
+      - 30.601
+      - 94.547
+      rgb_color:
+      - 255
+      - 137
+      - 14
+      xy_color:
+      - 0.598
+      - 0.383
+      friendly_name: Wohnzimmerlampe oben links
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_oben_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: color_temp
+      brightness: 153
+      color_temp_kelvin: 2700
+      hs_color:
+      - 30.601
+      - 94.547
+      rgb_color:
+      - 255
+      - 137
+      - 14
+      xy_color:
+      - 0.598
+      - 0.383
+      friendly_name: Wohnzimmerlampe oben rechts
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_unten_links:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: color_temp
+      brightness: 26
+      color_temp_kelvin: 2700
+      hs_color:
+      - 30.601
+      - 94.547
+      rgb_color:
+      - 255
+      - 137
+      - 14
+      xy_color:
+      - 0.598
+      - 0.383
+      friendly_name: Wohnzimmerlampe unten links
+      supported_features: 0
+      state: 'on'
+    light.wohnzimmer_unten_rechts:
+      min_color_temp_kelvin: 2700
+      max_color_temp_kelvin: 6500
+      supported_color_modes:
+      - color_temp
+      - hs
+      color_mode: color_temp
+      brightness: 26
+      color_temp_kelvin: 2700
+      hs_color:
+      - 30.601
+      - 94.547
+      rgb_color:
+      - 255
+      - 137
+      - 14
+      xy_color:
+      - 0.598
+      - 0.383
+      friendly_name: Wohnzimmerlampe unten rechts
+      supported_features: 0
+      state: 'on'
+  icon: mdi:ceiling-light
+  metadata: {}

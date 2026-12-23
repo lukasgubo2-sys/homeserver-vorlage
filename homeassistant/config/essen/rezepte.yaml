@@ -1,0 +1,474 @@
+# Zubereitung zu den Gerichten in gerichte.yaml (Name muss genau gleich sein).
+# Zutaten und Mengen kommen aus gerichte.yaml (umgerechnet auf die eingestellte Personenzahl).
+# zeit = ungefähre Gesamtzeit; schritte = kurze Arbeitsschritte (werden nummeriert angezeigt).
+
+Fleischpflanzerl mit Kartoffelpüree:
+  zeit: 45 min
+  schritte:
+    - Semmeln in Wasser einweichen, gut ausdrücken. Zwiebeln fein würfeln, Petersilie hacken.
+    - Hack mit Semmeln, Eiern, Zwiebeln, Petersilie, 1 EL Senf, Salz und Pfeffer verkneten, 8–10 flache Pflanzerl formen.
+    - Kartoffeln schälen, in Salzwasser ca. 20 min weich kochen.
+    - Pflanzerl in Öl bei mittlerer Hitze je Seite 5–6 min braten.
+    - Kartoffeln abgießen, mit warmer Milch und Butter stampfen, mit Salz und Muskat würzen.
+    - Gurke hobeln, mit Essig, Öl, Salz, Pfeffer und etwas Zucker als Salat anmachen.
+
+Hackbraten mit Kartoffeln:
+  zeit: 1 h 30 min
+  schritte:
+    - Ofen auf 180 °C Umluft vorheizen. Semmeln einweichen und ausdrücken, Zwiebeln fein würfeln.
+    - Hack mit Semmeln, Eiern, Zwiebeln, 2 EL Senf, Salz und Pfeffer verkneten und zu einem Laib formen.
+    - Laib in eine Auflaufform legen, 1 Tasse Wasser angießen, ca. 60 min backen.
+    - Kartoffeln schälen und 20–25 min in Salzwasser kochen.
+    - Bratensatz mit Wasser und Bratensoße aufkochen, Sahne einrühren und abschmecken.
+
+Spaghetti Bolognese:
+  zeit: 45 min
+  schritte:
+    - Zwiebel, Knoblauch und Karotten fein würfeln.
+    - Hack in Öl krümelig anbraten, Gemüse kurz mitbraten, 2 EL Tomatenmark kurz mitrösten.
+    - Gehackte Tomaten dazu, mit Salz, Pfeffer, Oregano würzen und 20–30 min leise köcheln lassen.
+    - Spaghetti nach Packung in Salzwasser kochen.
+    - Mit der Soße und geriebenem Parmesan servieren.
+
+Chili con Carne mit Reis:
+  zeit: 45 min
+  schritte:
+    - Zwiebeln, Knoblauch und Paprika würfeln.
+    - Hack in Öl krümelig braten, Zwiebeln, Knoblauch und Paprika mitbraten.
+    - Gehackte Tomaten, abgespülte Kidneybohnen und Mais dazu; mit Salz, Pfeffer, Kreuzkümmel, Paprika und Chili würzen.
+    - 20–25 min köcheln lassen. Reis nach Packung kochen.
+    - Mit Reis und einem Klecks Schmand servieren.
+
+Lasagne:
+  zeit: 1 h 30 min
+  schritte:
+    - Zwiebel und Karotten würfeln, mit dem Hack anbraten, gehackte Tomaten dazu, würzen und 15 min köcheln.
+    - Béchamel – Butter schmelzen, 3 EL Mehl einrühren, Milch nach und nach einrühren, aufkochen, mit Salz und Muskat würzen.
+    - Ofen auf 180 °C Umluft vorheizen.
+    - In eine Form abwechselnd Soße, Lasagneplatten und Béchamel schichten, mit Béchamel enden.
+    - Mit Käse bestreuen und ca. 40 min backen, 10 min ruhen lassen.
+
+Gefüllte Paprika mit Reis:
+  zeit: 1 h
+  schritte:
+    - Reis nach Packung halb gar kochen. Ofen auf 180 °C Umluft vorheizen.
+    - Zwiebel würfeln, mit Hack, Reis, Salz, Pfeffer und Paprikapulver mischen.
+    - Paprika köpfen, entkernen, mit der Masse füllen, Deckel wieder aufsetzen.
+    - Passierte Tomaten würzen, in eine Form gießen, Paprika hineinstellen.
+    - Ca. 40 min backen, die letzten 10 min ohne Deckel mit Käse bestreut.
+
+Hähnchengeschnetzeltes mit Bandnudeln:
+  zeit: 30 min
+  schritte:
+    - Hähnchen in Streifen schneiden, Champignons in Scheiben, Zwiebel würfeln.
+    - Bandnudeln nach Packung kochen.
+    - Hähnchen in Öl scharf anbraten, herausnehmen.
+    - Zwiebel und Champignons braten, Sahne angießen, kurz köcheln, Fleisch zurück in die Pfanne.
+    - Mit Salz, Pfeffer und Petersilie abschmecken, mit den Nudeln servieren.
+
+Hähnchen-Fajitas:
+  zeit: 30 min
+  schritte:
+    - Hähnchen, Paprika und Zwiebeln in Streifen schneiden.
+    - Hähnchen scharf anbraten, mit Paprikapulver, Kreuzkümmel, Salz und Pfeffer würzen.
+    - Paprika und Zwiebeln mitbraten, bis sie noch etwas Biss haben.
+    - Tortillas kurz in einer trockenen Pfanne oder im Ofen erwärmen. Salat in Streifen schneiden.
+    - Am Tisch füllen – mit Schmand, Salsa, Käse und Salat.
+
+Putengeschnetzeltes mit Reis:
+  zeit: 30 min
+  schritte:
+    - Reis nach Packung kochen.
+    - Pute in Streifen, Paprika in Stücke, Zwiebel in Würfel schneiden.
+    - Pute in Öl anbraten, herausnehmen; Zwiebel und Paprika braten.
+    - Sahne angießen, mit Paprikapulver, Salz und Pfeffer würzen, Fleisch dazu, kurz ziehen lassen.
+
+Gulasch mit Knödeln:
+  zeit: 2 h 30 min
+  schritte:
+    - Zwiebeln grob würfeln, Fleisch trocken tupfen.
+    - Fleisch portionsweise in Öl kräftig anbraten, Zwiebeln dazu und goldbraun braten.
+    - 2 EL Tomatenmark und 2 EL Paprikapulver kurz mitrösten, mit ca. 500 ml Wasser oder Brühe ablöschen.
+    - Zugedeckt 1,5–2 h schmoren, ab und zu Wasser nachgießen. Paprika in Stücken die letzten 30 min mitgaren.
+    - Knödel nach Packung zubereiten, Gulasch abschmecken.
+
+Schweinemedaillons mit Spätzle:
+  zeit: 30 min
+  schritte:
+    - Filet in 3 cm dicke Medaillons schneiden, leicht flach drücken, salzen und pfeffern.
+    - Medaillons je Seite 3–4 min braten, in Alufolie warm halten.
+    - Zwiebel und Champignons in der Pfanne braten, Sahne angießen, einköcheln lassen, abschmecken.
+    - Spätzle in Butter schwenken oder nach Packung erhitzen.
+
+Cordon bleu mit Bratkartoffeln:
+  zeit: 45 min
+  schritte:
+    - Kartoffeln am besten schon am Vortag kochen, pellen und in Scheiben schneiden.
+    - Kartoffelscheiben in Öl goldbraun braten, Speck und Zwiebelwürfel dazu, salzen und pfeffern.
+    - Cordon bleu in reichlich Öl je Seite 5–6 min bei mittlerer Hitze braten.
+    - Salat waschen, mit Essig-Öl-Dressing anmachen.
+
+Currywurst mit Pommes:
+  zeit: 30 min
+  schritte:
+    - Pommes nach Packung im Ofen backen.
+    - Bratwürste rundum braten und in Stücke schneiden.
+    - Currysoße erwärmen und über die Wurst geben, mit Currypulver bestreuen.
+
+Fischstäbchen mit Kartoffelpüree:
+  zeit: 30 min
+  schritte:
+    - Kartoffeln schälen und ca. 20 min in Salzwasser kochen.
+    - Rahmspinat nach Packung erhitzen.
+    - Fischstäbchen in Öl je Seite 3–4 min braten (oder im Ofen nach Packung).
+    - Kartoffeln mit warmer Milch und Butter zu Püree stampfen, mit Salz und Muskat würzen.
+
+Lachs mit Reis und Brokkoli:
+  zeit: 30 min
+  schritte:
+    - Reis nach Packung kochen.
+    - Brokkoli in Röschen teilen und 4–5 min in Salzwasser garen.
+    - Lachs salzen, pfeffern, auf der Hautseite 4 min braten, wenden, 2–3 min fertig garen.
+    - Sahne mit Zitronensaft und etwas Abrieb aufkochen, salzen – als Soße dazu.
+
+Seelachs mit Kartoffeln und Senfsoße:
+  zeit: 40 min
+  schritte:
+    - Kartoffeln schälen und ca. 20 min in Salzwasser kochen.
+    - Fisch mit Zitronensaft beträufeln, salzen, mehlieren und in Butter oder Öl je Seite 3–4 min braten.
+    - Sahne aufkochen, 2–3 EL Senf einrühren, kurz köcheln, mit Salz, Pfeffer und gehacktem Dill abschmecken.
+    - Mit Kartoffeln und Soße servieren.
+
+Backfisch mit Kartoffelsalat:
+  zeit: 1 h
+  schritte:
+    - Kartoffeln in der Schale kochen, pellen, in Scheiben schneiden.
+    - Zwiebel fein würfeln, mit 250 ml heißer Brühe, 3 EL Essig, 2 EL Öl, Salz, Pfeffer und etwas Zucker mischen, über die Kartoffeln gießen. Gurke hobeln und unterheben, 20 min ziehen lassen.
+    - Fisch in Stücke schneiden, salzen, nacheinander in Mehl, verquirltem Ei und Semmelbröseln wenden.
+    - In reichlich Öl goldbraun ausbacken, mit Remoulade servieren.
+
+Rotes Thai-Curry mit Reis:
+  zeit: 30 min
+  schritte:
+    - Reis nach Packung kochen. Gemüse in mundgerechte Stücke schneiden.
+    - 2 EL Currypaste mit gehacktem Knoblauch und Ingwer in Öl kurz anrösten.
+    - Kokosmilch angießen, Karotten 5 min köcheln, dann Paprika und Brokkoli 5 min mitgaren.
+    - Mit Sojasoße und Limettensaft abschmecken.
+
+Käsespätzle mit Röstzwiebeln:
+  zeit: 40 min
+  schritte:
+    - Ofen auf 180 °C vorheizen. Käse reiben, Zwiebeln in Ringe schneiden und in Butter goldbraun braten.
+    - Spätzle nach Packung erhitzen.
+    - Spätzle und Käse abwechselnd in eine Auflaufform schichten, mit Käse abschließen.
+    - 10–15 min im Ofen schmelzen lassen, mit gebratenen Zwiebeln und Röstzwiebeln bestreuen.
+    - Dazu Salat mit Essig-Öl-Dressing.
+
+Nudeln mit Pesto:
+  zeit: 20 min
+  schritte:
+    - Nudeln nach Packung kochen, etwas Nudelwasser aufheben.
+    - Tomaten halbieren.
+    - Nudeln mit Pesto und einem Schuss Nudelwasser mischen.
+    - Mit Tomaten und geriebenem Parmesan servieren.
+
+Nudeln mit Tomatensoße:
+  zeit: 30 min
+  schritte:
+    - Zwiebel und Knoblauch fein würfeln, in Olivenöl glasig dünsten.
+    - Gehackte Tomaten dazu, mit Salz, Pfeffer und einer Prise Zucker 15 min köcheln.
+    - Nudeln nach Packung kochen.
+    - Soße mit Basilikum abschmecken, mit Parmesan servieren.
+
+Gemüselasagne:
+  zeit: 1 h 30 min
+  schritte:
+    - Zucchini, Paprika und Aubergine würfeln, in Öl anbraten, gehackte Tomaten dazu, würzen, 10 min köcheln.
+    - Béchamel – Butter schmelzen, 3 EL Mehl einrühren, Milch nach und nach einrühren, aufkochen, mit Salz und Muskat würzen.
+    - Ofen auf 180 °C Umluft vorheizen.
+    - Gemüsesoße, Lasagneplatten und Béchamel abwechselnd schichten, mit Béchamel enden.
+    - Mit Käse bestreuen und ca. 40 min backen.
+
+Kartoffelgratin mit Salat:
+  zeit: 1 h 15 min
+  schritte:
+    - Ofen auf 180 °C Umluft vorheizen, Form mit Butter und einer halben Knoblauchzehe ausreiben.
+    - Kartoffeln schälen und in dünne Scheiben hobeln, dachziegelartig in die Form legen.
+    - Sahne und Milch mit Salz, Pfeffer, Muskat und gepresstem Knoblauch verrühren, darüber gießen.
+    - Mit Käse bestreuen und ca. 50–60 min backen, bis die Kartoffeln weich sind.
+    - Dazu Salat mit Essig-Öl-Dressing.
+
+Gnocchi mit Salbeibutter:
+  zeit: 20 min
+  schritte:
+    - Gnocchi nach Packung in Salzwasser garen (bis sie oben schwimmen) oder in der Pfanne anbraten.
+    - Butter in einer Pfanne leicht bräunen, Salbeiblätter darin knusprig braten.
+    - Gnocchi in der Salbeibutter schwenken, salzen und pfeffern.
+    - Mit Parmesan und dem Salat servieren.
+
+Linsen-Dal mit Reis:
+  zeit: 40 min
+  schritte:
+    - Zwiebel, Knoblauch und Ingwer fein würfeln und in Öl andünsten, 2 TL Currypulver kurz mitrösten.
+    - Linsen, Tomaten, Kokosmilch und 400 ml Wasser dazu, 20 min köcheln, bis die Linsen zerfallen.
+    - Reis nach Packung kochen.
+    - Spinat unterrühren und erhitzen, mit Salz und etwas Zitrone abschmecken.
+
+Spinatknödel:
+  zeit: 1 h
+  schritte:
+    - Spinat auftauen und gut ausdrücken, Zwiebel fein würfeln und in Butter dünsten.
+    - Knödelbrot mit warmer Milch übergießen, Eier, Spinat, Zwiebel, Salz und Muskat dazu, 20 min ziehen lassen.
+    - Mit nassen Händen 8 Knödel formen.
+    - In leicht siedendem Salzwasser 15–20 min ziehen lassen (nicht kochen).
+    - Mit brauner Butter und Parmesan servieren.
+
+Flammkuchen:
+  zeit: 30 min
+  schritte:
+    - Ofen auf höchste Stufe (220–250 °C) vorheizen.
+    - Teig ausrollen, mit gewürztem Schmand (Salz, Pfeffer, Muskat) bestreichen.
+    - Zwiebeln in feine Ringe, Lauch in dünne Ringe schneiden, darauf verteilen, mit Käse bestreuen.
+    - 10–12 min backen, bis der Rand knusprig ist.
+
+Kaiserschmarrn mit Apfelmus:
+  zeit: 30 min
+  schritte:
+    - Eier trennen. Eigelb mit Milch, Mehl, 2 EL Zucker und einer Prise Salz glatt rühren.
+    - Eiweiß steif schlagen und unterheben.
+    - Teig in reichlich Butter in einer großen Pfanne stocken lassen, wenden und mit zwei Gabeln in Stücke reißen.
+    - Etwas Zucker darüber karamellisieren lassen, mit Puderzucker und Apfelmus servieren.
+
+Gemüse-Risotto:
+  zeit: 40 min
+  schritte:
+    - Zwiebel würfeln, Zucchini und Champignons klein schneiden. 1 l Gemüsebrühe heiß halten.
+    - Zwiebel in Öl andünsten, Reis glasig mitdünsten.
+    - Nach und nach Brühe angießen und unter Rühren einkochen lassen (ca. 20 min).
+    - Gemüse und Erbsen nach 10 min dazugeben.
+    - Zum Schluss Parmesan und ein Stück Butter unterrühren, abschmecken.
+
+Shakshuka mit Brot:
+  zeit: 30 min
+  schritte:
+    - Zwiebel, Knoblauch und Paprika würfeln und in Öl weich dünsten.
+    - Gehackte Tomaten dazu, mit Salz, Pfeffer, Kreuzkümmel und Paprikapulver 10 min köcheln.
+    - Mulden in die Soße drücken, Eier hineinschlagen, zugedeckt 6–8 min stocken lassen.
+    - Mit zerbröseltem Feta bestreuen, mit Baguette servieren.
+
+Ofengemüse mit Feta und Kräuterquark:
+  zeit: 50 min
+  schritte:
+    - Ofen auf 200 °C Umluft vorheizen.
+    - Kartoffeln, Zucchini, Paprika, Karotten und Zwiebeln in Stücke schneiden, mit Öl, Salz, Pfeffer und Kräutern mischen.
+    - Auf einem Blech ca. 35–40 min backen, nach der Hälfte wenden; Feta die letzten 10 min darüber bröseln.
+    - Quark mit Schnittlauch, etwas Milch, Salz und Pfeffer verrühren.
+
+Kürbissuppe mit Brot:
+  zeit: 45 min
+  schritte:
+    - Kürbis waschen, entkernen, mit Schale würfeln (Hokkaido muss nicht geschält werden). Karotten und Zwiebel würfeln.
+    - Zwiebel und etwas Ingwer in Öl andünsten, Kürbis und Karotten kurz mitdünsten.
+    - Mit ca. 800 ml Gemüsebrühe aufgießen, 20 min weich kochen.
+    - Kokosmilch dazu, fein pürieren, mit Salz, Pfeffer und Muskat abschmecken.
+    - Kürbiskerne in einer trockenen Pfanne rösten, darüber streuen. Baguette dazu.
+
+Spargel mit Kartoffeln und Hollandaise:
+  zeit: 45 min
+  schritte:
+    - Spargel schälen, holzige Enden abschneiden.
+    - Kartoffeln schälen und ca. 20 min in Salzwasser kochen.
+    - Spargel in Salzwasser mit etwas Zucker und Butter 12–15 min garen.
+    - Hollandaise erwärmen, Petersilie hacken und über die Kartoffeln streuen.
+
+Bärlauch-Nudeln:
+  zeit: 20 min
+  schritte:
+    - Nudeln nach Packung kochen, etwas Nudelwasser aufheben.
+    - Pinienkerne ohne Fett rösten. Bärlauch waschen und grob hacken.
+    - Bärlauch mit Pinienkernen, Parmesan, Zitronensaft und ca. 100 ml Olivenöl pürieren, salzen.
+    - Nudeln mit dem Pesto und etwas Nudelwasser mischen.
+
+Pfifferlinge mit Semmelknödeln:
+  zeit: 1 h
+  schritte:
+    - Knödelbrot mit warmer Milch übergießen, Eier, gehackte Petersilie und Salz dazu, 15 min ziehen lassen, 8 Knödel formen.
+    - Knödel 20 min in leicht siedendem Salzwasser ziehen lassen.
+    - Pfifferlinge trocken putzen (mit Pinsel, nicht waschen), Zwiebel würfeln.
+    - Pilze in Butter scharf anbraten, Zwiebel dazu, Sahne angießen, kurz einköcheln, mit Salz, Pfeffer und Petersilie abschmecken.
+
+Kartoffelsuppe mit Wiener Würstchen:
+  zeit: 45 min
+  schritte:
+    - Kartoffeln schälen und würfeln, Karotten, Lauch und Zwiebel klein schneiden.
+    - Zwiebel in Butter andünsten, Gemüse und Kartoffeln dazu, mit ca. 1,2 l Brühe aufgießen.
+    - 20 min köcheln, etwa die Hälfte pürieren, Sahne dazu.
+    - Mit Majoran, Salz und Pfeffer abschmecken, Würstchen in Scheiben darin erwärmen, Petersilie darüber.
+
+Linseneintopf mit Brot:
+  zeit: 1 h
+  schritte:
+    - Zwiebel, Karotten, Lauch und Kartoffeln würfeln.
+    - Zwiebel in Öl andünsten, Gemüse kurz mitdünsten.
+    - Linsen und ca. 1,5 l Brühe dazu, 40 min köcheln, bis die Linsen weich sind.
+    - Mit Salz, Pfeffer und einem Schuss Essig abschmecken, Baguette dazu.
+
+Krautwickel mit Kartoffelpüree:
+  zeit: 1 h 45 min
+  schritte:
+    - Strunk aus dem Kohl schneiden, Kohl in Salzwasser blanchieren und 8–12 große Blätter ablösen, dicke Rippen flach schneiden.
+    - Hack mit eingeweichter Semmel, Ei, Zwiebelwürfeln, Salz, Pfeffer und Majoran verkneten.
+    - Füllung auf die Blätter geben, einrollen, mit Küchengarn binden.
+    - Speck in einem Bräter auslassen, Wickel rundum anbraten, mit 400 ml Brühe aufgießen und zugedeckt 45 min schmoren.
+    - Kartoffeln kochen und mit Milch und Butter zu Püree stampfen. Soße abschmecken.
+
+Bibimbap:
+  zeit: 50 min
+  schritte:
+    - Reis nach Packung kochen.
+    - Fleisch in dünne Streifen schneiden, mit Sojasoße marinieren.
+    - Karotten und Gurke in Streifen, Pilze in Scheiben schneiden; Spinat kurz in der Pfanne zusammenfallen lassen.
+    - Gemüse und Pilze einzeln kurz anbraten, Fleisch scharf anbraten, Spiegeleier braten.
+    - Reis in Schüsseln, alles darauf anrichten, mit Sesam bestreuen und mit Gochujang (scharf) servieren.
+
+Falafel-Bowl:
+  zeit: 30 min
+  schritte:
+    - Bulgur nach Packung garen und salzen.
+    - Falafel nach Packung im Ofen oder in der Pfanne erwärmen.
+    - Gurke und Tomaten würfeln, Petersilie hacken.
+    - Joghurt mit Salz, Pfeffer und etwas Zitrone verrühren.
+    - Alles in Schüsseln anrichten, mit Hummus und Joghurtsoße.
+
+Ramen:
+  zeit: 45 min
+  schritte:
+    - Eier 6,5 min kochen, abschrecken und schälen.
+    - Ca. 1,5 l Brühe mit Ingwer erhitzen, 2–3 EL Miso-Paste und Sojasoße einrühren (nicht mehr kochen).
+    - Tofu würfeln und knusprig braten, Pilze in Scheiben braten, Pak Choi kurz in der Brühe garen.
+    - Nudeln nach Packung kochen, auf Schüsseln verteilen, Brühe darüber.
+    - Mit Tofu, Pilzen, Pak Choi, halbierten Eiern und Frühlingszwiebeln belegen.
+
+Moussaka:
+  zeit: 1 h 45 min
+  schritte:
+    - Auberginen in Scheiben schneiden, salzen, 15 min ziehen lassen, trocken tupfen und in Öl anbraten.
+    - Kartoffeln schälen, in Scheiben schneiden und 8 min vorkochen.
+    - Zwiebel würfeln, mit dem Hack anbraten, Tomaten dazu, mit Salz, Pfeffer und Zimt würzen, 15 min köcheln.
+    - Béchamel – Butter, 3 EL Mehl und Milch aufkochen, mit Salz und Muskat würzen, Parmesan einrühren.
+    - Ofen auf 180 °C: Kartoffeln, Auberginen und Hackfleischsoße schichten, Béchamel darüber, 45 min backen.
+
+Gemüse-Pad-Thai:
+  zeit: 30 min
+  schritte:
+    - Reisnudeln nach Packung einweichen.
+    - Tofu würfeln und knusprig braten, Karotten in Streifen, Frühlingszwiebeln in Ringe schneiden.
+    - Karotten in einer großen Pfanne anbraten, Eier dazu schlagen und verrühren.
+    - Nudeln, Tofu, Sprossen, Sojasoße, Limettensaft und etwas Zucker dazu, gut durchschwenken.
+    - Mit gehackten Erdnüssen und Frühlingszwiebeln servieren.
+
+# ---------- Samstag (Sparessen)
+
+Gemüsesuppe mit Brot:
+  zeit: 40 min
+  schritte:
+    - Zwiebel würfeln, Karotten, Sellerie und Kartoffeln schälen und würfeln, Lauch in Ringe schneiden.
+    - Zwiebel und Lauch in einem großen Topf in Öl andünsten, übriges Gemüse kurz mitdünsten.
+    - Mit ca. 1,5 l Gemüsebrühe aufgießen und 20 min leise kochen lassen.
+    - Erbsen dazugeben und 5 min mitkochen. Mit Salz, Pfeffer und etwas Muskat abschmecken.
+    - Petersilie hacken und darüberstreuen, mit Brot servieren.
+
+Pfannkuchen:
+  zeit: 40 min
+  schritte:
+    - Mehl, Milch, Eier und 1 Prise Salz glatt rühren, 10 min quellen lassen.
+    - Wenig Öl oder Butter in einer Pfanne erhitzen, eine Kelle Teig dünn verteilen.
+    - Bei mittlerer Hitze backen, bis die Unterseite goldbraun ist, wenden und fertig backen.
+    - Fertige Pfannkuchen im Ofen bei 60 °C warm halten.
+    - Mit Apfelmus und Zimt-Zucker servieren (herzhaft geht auch, z. B. mit Käse oder Schinken).
+
+Bratkartoffeln mit Spiegelei:
+  zeit: 45 min
+  schritte:
+    - Kartoffeln mit Schale ca. 20 min kochen, abgießen, ausdampfen lassen, pellen und in Scheiben schneiden (am besten schon vom Vortag).
+    - Zwiebeln in Streifen schneiden.
+    - Kartoffelscheiben in reichlich Öl in einer großen Pfanne bei mittlerer Hitze 10–15 min knusprig braten, erst dann wenden.
+    - Zwiebeln dazu, 5 min mitbraten, mit Salz, Pfeffer und etwas Majoran würzen.
+    - In einer zweiten Pfanne Spiegeleier braten. Gurke hobeln und mit Essig, Öl, Salz und etwas Zucker als Salat anmachen.
+
+Kartoffelpuffer mit Apfelmus:
+  zeit: 50 min
+  schritte:
+    - Kartoffeln schälen und mit Zwiebeln fein reiben, in einem Tuch kräftig ausdrücken.
+    - Mit Eiern, Mehl, Salz und etwas Muskat verrühren.
+    - Reichlich Öl in einer Pfanne erhitzen, je 1 EL Teig flach drücken.
+    - Je Seite 3–4 min goldbraun und knusprig braten, auf Küchenpapier abtropfen lassen.
+    - Im Ofen bei 80 °C warm halten, mit Apfelmus servieren.
+
+Hühnernudelsuppe:
+  zeit: 1 h 15 min
+  schritte:
+    - Hähnchenschenkel in einem großen Topf mit ca. 2 l Wasser, 1 TL Salz und etwas Brühe aufsetzen.
+    - Zwiebel halbieren, mit der Hälfte von Karotten, Sellerie und Lauch grob dazugeben, ca. 45 min leise köcheln, Schaum abschöpfen.
+    - Schenkel herausnehmen, Fleisch von Haut und Knochen lösen und klein zupfen. Brühe durch ein Sieb gießen.
+    - Restliches Gemüse klein schneiden, in der Brühe 10 min garen, Suppennudeln nach Packung mitkochen.
+    - Fleisch wieder dazugeben, mit Salz, Pfeffer und gehackter Petersilie abschmecken.
+
+Erbseneintopf mit Würstchen:
+  zeit: 1 h 15 min
+  schritte:
+    - Schälerbsen abspülen, mit ca. 1,5 l Gemüsebrühe aufkochen und 30 min leise köcheln.
+    - Zwiebel würfeln, Kartoffeln und Karotten schälen und würfeln, Lauch in Ringe schneiden.
+    - Gemüse zu den Erbsen geben und weitere 25–30 min kochen, bis alles weich ist; ab und zu umrühren.
+    - Würstchen in Scheiben schneiden, die letzten 5 min im Eintopf erwärmen.
+    - Mit Salz, Pfeffer und Majoran abschmecken (etwas Essig rundet ab).
+
+# ---------- Sonntag
+
+Schweinebraten mit Knödeln und Blaukraut:
+  zeit: 2 h 30 min
+  schritte:
+    - Ofen auf 180 °C Ober-/Unterhitze vorheizen. Fleisch rundum mit Salz, Pfeffer und Kümmel einreiben.
+    - Zwiebeln und Karotten grob schneiden, mit dem Fleisch in einen Bräter legen, ca. 250 ml Wasser angießen.
+    - Ca. 2 h braten, dabei alle 20 min mit Bier und Bratensaft übergießen (bei Kruste mit der Schwarte nach oben).
+    - Für die letzten 15 min die Hitze auf 220 °C stellen, damit die Kruste knusprig wird.
+    - Knödel nach Packung zubereiten, Rotkohl erwärmen.
+    - Bratensaft durch ein Sieb gießen, aufkochen und abschmecken (bei Bedarf mit etwas Speisestärke binden).
+
+Rinderrouladen mit Kartoffelpüree und Rotkohl:
+  zeit: 2 h 15 min
+  schritte:
+    - Rouladen flach klopfen, salzen, pfeffern und dünn mit Senf bestreichen.
+    - Mit Speck, Zwiebelstreifen und je 1 Streifen Gewürzgurke belegen, fest aufrollen, mit Rouladennadeln oder Garn fixieren.
+    - Rouladen im Bräter rundum kräftig anbraten, restliche Zwiebel und Karotte mitrösten.
+    - Mit Rotwein ablöschen, ca. 500 ml Wasser und Bratensoße dazu, zugedeckt 1,5 h schmoren, ab und zu wenden.
+    - Kartoffeln schälen, 20 min kochen, mit warmer Milch und Butter zu Püree stampfen, salzen und mit Muskat würzen.
+    - Rotkohl erwärmen. Soße abschmecken, Nadeln/Garn entfernen und servieren.
+
+Brathähnchen mit Ofenkartoffeln:
+  zeit: 1 h 30 min
+  schritte:
+    - Ofen auf 200 °C Umluft vorheizen. Öl mit Salz, Pfeffer, Paprikapulver und 1 gepressten Knoblauchzehe verrühren.
+    - Hähnchen innen salzen, außen mit dem Würzöl einreiben, mit der Brust nach oben in einen Bräter legen.
+    - Kartoffeln waschen, vierteln, mit Öl, Salz und Rosmarin mischen und um das Hähnchen verteilen.
+    - Ca. 70–80 min garen, bis die Haut knusprig ist und beim Einstechen an der Keule klarer Saft austritt.
+    - Gurke hobeln, mit Schmand, Salz, Pfeffer und etwas Dill oder Schnittlauch als Salat anmachen.
+
+Putenrollbraten mit Kroketten:
+  zeit: 1 h 45 min
+  schritte:
+    - Ofen auf 180 °C vorheizen. Braten salzen, pfeffern und im Bräter rundum anbraten.
+    - Zwiebeln grob würfeln, mitrösten, ca. 300 ml Wasser angießen.
+    - Im Ofen ca. 75 min garen (Kerntemperatur 75 °C), ab und zu mit Bratensaft übergießen.
+    - Kroketten nach Packung im Ofen backen. Karotten in Scheiben schneiden, mit den Erbsen in wenig Wasser 8 min garen, mit Butter und Salz abschmecken.
+    - Bratensaft mit Sahne und Bratensoße aufkochen, abschmecken. Braten in Scheiben schneiden.
+
+Schnitzel mit Kartoffelsalat:
+  zeit: 1 h 15 min
+  schritte:
+    - Kartoffeln mit Schale ca. 20 min kochen, pellen und noch warm in dünne Scheiben schneiden.
+    - Zwiebel fein würfeln, in ca. 300 ml heißer Brühe aufkochen, mit 3–4 EL Essig, 1 TL Senf, Salz, Pfeffer und Zucker abschmecken.
+    - Brühe über die Kartoffeln gießen, 3 EL Öl dazu, vorsichtig mischen und mind. 30 min ziehen lassen.
+    - Schnitzel dünn klopfen, salzen und pfeffern, nacheinander in Mehl, verquirlten Eiern und Semmelbröseln wenden.
+    - In reichlich heißem Öl je Seite 2–3 min goldbraun ausbacken, dabei die Pfanne leicht schwenken.
+    - Mit Zitronenspalten und dem Kartoffelsalat servieren.

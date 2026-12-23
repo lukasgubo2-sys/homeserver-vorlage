@@ -1,0 +1,9 @@
+[Unit]
+Description=Homeserver-Backup, sobald der PC an ist (12:00–23:30 alle 30 min, höchstens einmal am Tag)
+
+[Timer]
+OnCalendar=*-*-* 12..23:00/30:00
+Persistent=false
+
+[Install]
+WantedBy=timers.target

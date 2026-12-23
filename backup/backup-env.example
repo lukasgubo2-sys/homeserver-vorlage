@@ -1,0 +1,8 @@
+# Vorlage für die Zugangsdaten zum Windows-PC, Name der fertigen Datei: siehe homeserver-backup.sh (chmod 600).
+# Passwort NICHT im Klartext: bin/rclone obscure 'PASSWORT'
+PC_HOST=__PC_NAME__
+# Name der Windows-Freigabe und des Benutzers, der nur für das Backup da ist
+PC_FREIGABE=
+SMB_USER=
+SMB_PASS_OBSCURED=
+# optional, falls Windows den PC-Namen als Domäne will: SMB_DOMAIN=__PC_NAME__

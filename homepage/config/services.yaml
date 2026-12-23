@@ -1,0 +1,92 @@
+- Zuhause:
+    - Home Assistant:
+        icon: home-assistant.svg
+        href: http://__SERVER_IP__:8123
+        description: Smart Home
+        siteMonitor: http://__SERVER_IP__:8123/manifest.json
+        widget:
+          type: homeassistant
+          url: http://__SERVER_IP__:8123
+          key: "{{HOMEPAGE_VAR_HA_TOKEN}}"
+          custom:
+            - state: sensor.netzleistung_gesamt
+              label: Netz
+            - state: sensor.aussen_temperatur
+              label: Draußen
+            - template: "{{ states.light | selectattr('state','equalto','on') | list | count }}"
+              label: Lichter an
+    - KI-Chat:
+        icon: open-webui.svg
+        href: http://__PC_IP__:3004
+        description: Lokale KI (Open WebUI auf dem PC) – nur wenn der PC an ist
+        siteMonitor: http://__PC_IP__:3004/health
+    - Grafana:
+        icon: grafana.svg
+        href: http://__SERVER_IP__:3000
+        description: Messdaten & Verläufe
+        siteMonitor: http://__SERVER_IP__:3000/api/health
+    - ESPHome:
+        icon: esphome.svg
+        href: http://__SERVER_IP__:6052
+        description: Wohnzimmer-Display
+        siteMonitor: http://__SERVER_IP__:6052
+
+- Medien:
+    - Jellyfin:
+        icon: jellyfin.svg
+        href: http://__SERVER_IP__:8096
+        description: Filme, Serien, Musik
+        siteMonitor: http://__SERVER_IP__:8096/health
+        widget:
+          type: jellyfin
+          url: http://__SERVER_IP__:8096
+          key: "{{HOMEPAGE_VAR_JELLYFIN_KEY}}"
+          version: 2   # neue Jellyfin-API (ab 10.11: Authorization-Header statt /emby/...?api_key=)
+          enableBlocks: true
+          enableNowPlaying: true
+    - Immich:
+        icon: immich.svg
+        href: http://__SERVER_IP__:2283
+        description: Familienfotos – Alben teilen, Handy-Backup
+        siteMonitor: http://__SERVER_IP__:2283/api/server/ping
+        widget:
+          type: immich
+          url: http://__SERVER_IP__:2283
+          key: "{{HOMEPAGE_VAR_IMMICH_KEY}}"
+          version: 2   # Immich ab 1.118
+    - Music Assistant:
+        icon: music-assistant.svg
+        href: http://__SERVER_IP__:8095
+        description: Spotify & Radio auf Musikanlage und Fernseher
+        siteMonitor: http://__SERVER_IP__:8095/info
+    - JDownloader:
+        icon: jdownloader.svg
+        href: http://__SERVER_IP__:5800
+        description: Downloads – Filme/Serien/Anime landen automatisch in Jellyfin
+        siteMonitor: http://__SERVER_IP__:5800
+
+- Netzwerk & System:
+    - AdGuard Home:
+        icon: adguard-home.svg
+        href: http://__SERVER_IP__:3002
+        description: Werbeblocker
+        siteMonitor: http://__SERVER_IP__:3002/login.html
+        widget:
+          type: adguard
+          url: http://__SERVER_IP__:3002
+          username: "{{HOMEPAGE_VAR_ADGUARD_USER}}"
+          password: "{{HOMEPAGE_VAR_ADGUARD_PASS}}"
+    - Uptime Kuma:
+        icon: uptime-kuma.svg
+        href: http://__SERVER_IP__:3001
+        description: Überwachung & Alarme
+        siteMonitor: http://__SERVER_IP__:3001
+    - Router:
+        icon: mdi-router-wireless
+        href: http://__ROUTER_IP__
+        description: Router
+        siteMonitor: http://__ROUTER_IP__
+    - Tailscale:
+        icon: tailscale.svg
+        href: https://login.tailscale.com/admin/machines
+        description: Fernzugriff von unterwegs

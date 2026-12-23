@@ -1,0 +1,20 @@
+services:
+  jellyfin:
+    container_name: jellyfin
+    image: jellyfin/jellyfin:latest
+    restart: unless-stopped
+    logging:            # Docker-Log begrenzen (max. 3 x 10 MB)
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "8096:8096"
+    security_opt:
+      - label=disable
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - ${HOME}/medien:/media:ro
+      # beschreibbar für das Plugin „Mediathek Downloader“ (Rest von ~/medien bleibt nur lesbar):
+      - ${HOME}/medien/mediathek:/media/mediathek             # Serien (Bibliothek „Mediathek“)
+      - ${HOME}/medien/mediathek-filme:/media/mediathek-filme # Spielfilme (Bibliothek „Filme“)

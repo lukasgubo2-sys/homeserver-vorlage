@@ -1,0 +1,72 @@
+# Strompreis und Einspeisevergütung als Helfer (Schritt 1 des KI-Assistenten, ki-assistent/README.md).
+# Eine Stelle für den Preis: Dashboard (Kosten heute), Energie-Bericht (ki-assistent/tools/energie_bericht.py liest
+# input_number.strompreis über die HA-API). Preis ändern: Zuhause → Energie → Heute → Strompreis, oder Einstellungen → Helfer.
+# Kein "initial", sonst setzt jeder HA-Neustart den Wert zurück (HA merkt sich den zuletzt eingestellten Wert).
+# Eigenen Tarif (brutto) eintragen; ohne Vergütung fürs Balkonkraftwerk bleibt die Einspeisevergütung 0.
+
+input_number:
+  strompreis:
+    name: Strompreis
+    icon: mdi:currency-eur
+    min: 0.05
+    max: 0.80
+    step: 0.001
+    mode: box
+    unit_of_measurement: "€/kWh"
+  einspeiseverguetung:
+    name: Einspeisevergütung Balkonkraftwerk
+    icon: mdi:cash-plus
+    min: 0
+    max: 0.30
+    step: 0.001
+    mode: box
+    unit_of_measurement: "€/kWh"
+
+# Tageszähler (Attribut last_period = gestern). Wärmepumpe: sensor.waermepumpe_strom_tag aus waermepumpe.yaml.
+# Entitäts-IDs kommen aus dem Namen: klimaanlage_person1_tag → sensor.klimaanlage_person1_heute.
+# Netzbezug: sensor.netzbezug_heute gibt es schon (Verbrauchszähler-Helfer aus der Oberfläche, dazu "Einspeisung heute").
+utility_meter:
+  klimaanlage_person1_tag:
+    name: Klimaanlage Person1 heute
+    unique_id: klimaanlage_person1_tag
+    source: sensor.klimaanlage_person1_energie
+    cycle: daily
+    periodically_resetting: false
+
+template:
+  - sensor:
+      - name: Stromkosten heute
+        unique_id: stromkosten_heute
+        icon: mdi:cash
+        unit_of_measurement: "€"
+        state_class: total
+        availability: "{{ is_number(states('sensor.netzbezug_heute')) and is_number(states('input_number.strompreis')) }}"
+        state: "{{ (states('sensor.netzbezug_heute') | float * states('input_number.strompreis') | float) | round(2) }}"
+        attributes:
+          gestern: >-
+            {{ (state_attr('sensor.netzbezug_heute', 'last_period') | float(0)
+                * states('input_number.strompreis') | float(0)) | round(2) }}
+      - name: Wärmepumpe Kosten heute
+        unique_id: waermepumpe_kosten_heute
+        default_entity_id: sensor.waermepumpe_kosten_heute
+        icon: mdi:heat-pump
+        unit_of_measurement: "€"
+        state_class: total
+        availability: "{{ is_number(states('sensor.waermepumpe_strom_tag')) and is_number(states('input_number.strompreis')) }}"
+        state: "{{ (states('sensor.waermepumpe_strom_tag') | float * states('input_number.strompreis') | float) | round(2) }}"
+        attributes:
+          gestern: >-
+            {{ (state_attr('sensor.waermepumpe_strom_tag', 'last_period') | float(0)
+                * states('input_number.strompreis') | float(0)) | round(2) }}
+      - name: Klimaanlage Person1 Kosten heute
+        unique_id: klimaanlage_person1_kosten_heute
+        default_entity_id: sensor.klimaanlage_person1_kosten_heute
+        icon: mdi:air-conditioner
+        unit_of_measurement: "€"
+        state_class: total
+        availability: "{{ is_number(states('sensor.klimaanlage_person1_heute')) and is_number(states('input_number.strompreis')) }}"
+        state: "{{ (states('sensor.klimaanlage_person1_heute') | float * states('input_number.strompreis') | float) | round(2) }}"
+        attributes:
+          gestern: >-
+            {{ (state_attr('sensor.klimaanlage_person1_heute', 'last_period') | float(0)
+                * states('input_number.strompreis') | float(0)) | round(2) }}

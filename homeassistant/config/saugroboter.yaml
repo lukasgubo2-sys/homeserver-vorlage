@@ -1,0 +1,268 @@
+# Saugroboter über die Integration des Herstellers.
+# Entitäten heißen saugroboter_*, der Roboter selbst vacuum.saugroboter.
+# Karten im Roboter: Map 0 = Karte 1, Map 1 = Karte 2.
+# Display-Seite "saugroboter" + Kachel auf der Seite Haus; Dashboard "Zuhause" → Ansicht Saugroboter.
+# Texte und Raumliste: custom_templates/saugroboter.jinja
+
+input_boolean:
+  # Raumauswahl (an = mitputzen). Nichts ausgewählt = alles auf der Karte. Beispiele, eigene Räume eintragen.
+  # Karte 1 (Nummer = Segment-ID der eigenen Karte, siehe custom_templates/saugroboter.jinja)
+  saugroboter_k1_1: {name: Raum 1, icon: mdi:door}
+  saugroboter_k1_2: {name: Raum 2, icon: mdi:door}
+  saugroboter_k1_3: {name: Raum 3, icon: mdi:door}
+  saugroboter_k1_4: {name: Bad, icon: mdi:shower}
+  saugroboter_k1_5: {name: Raum 4, icon: mdi:door}
+  saugroboter_k1_6: {name: Raum 5, icon: mdi:door}
+  saugroboter_k1_7: {name: Raum 6, icon: mdi:door}
+  # Karte 2
+  saugroboter_k2_1: {name: Raum 1, icon: mdi:door}
+  saugroboter_k2_2: {name: Raum 2, icon: mdi:door}
+  saugroboter_k2_3: {name: Raum 3, icon: mdi:door}
+  saugroboter_k2_4: {name: Raum 4, icon: mdi:door}
+  saugroboter_k2_5: {name: Raum 5, icon: mdi:door}
+
+template:
+  # Fertig-Hinweis für die Startseite des Displays (Liste "Hinweise"): Text oder leer.
+  # Verschwindet, sobald er wieder losputzt, oder nach 6 Stunden.
+  - triggers:
+      - trigger: event
+        event_type: saugroboter_fertig
+        id: fertig
+      - trigger: state
+        entity_id: binary_sensor.saugroboter_reinigen
+        from: "off"
+        to: "on"
+        id: weg
+      - trigger: state
+        entity_id: sensor.saugroboter_fertig_hinweis
+        for: "06:00:00"
+        id: weg
+    sensor:
+      - name: Saugroboter fertig Hinweis
+        unique_id: saugroboter_fertig_hinweis
+        icon: mdi:robot-vacuum
+        state: "{{ trigger.event.data.text[:250] if trigger.id == 'fertig' else '' }}"
+
+  - sensor:
+      - name: Display Saugroboter
+        unique_id: display_saugroboter
+        icon: mdi:robot-vacuum
+        state: "{{ states('sensor.saugroboter_status') }}"
+        attributes:
+          # "Art;Statustext;Akku;Modus;Karte;Infozeile;Saugstärke;Wischstärke;BitteNichtStören;Fortschritt;Auftrag läuft 1/0"
+          # Art: reinigt / pause / zurueck / station / fehler / offline
+          # Auftrag läuft = auch während er zwischendurch an der Station den Mopp wäscht
+          daten: >-
+            {%- from 'saugroboter.jinja' import status_text, fehler_text, karte -%}
+            {%- set R = 'saugroboter' -%}
+            {%- set s = states('sensor.' ~ R ~ '_status') -%}
+            {%- set e = states('sensor.' ~ R ~ '_staubsauger_fehler') -%}
+            {%- set v = states('vacuum.' ~ R) -%}
+            {%- set akku = states('sensor.' ~ R ~ '_batterie') | int(0) -%}
+            {%- set fehler = e not in ['none', 'unknown', 'unavailable'] or s == 'error' -%}
+            {%- set art = 'offline' if v in ['unavailable', 'unknown'] or s == 'device_offline'
+                 else 'fehler' if fehler
+                 else 'reinigt' if v == 'cleaning'
+                 else 'pause' if s == 'paused'
+                 else 'zurueck' if v == 'returning'
+                 else 'station' -%}
+            {%- set text = ('Fehler: ' ~ fehler_text(e)) if fehler and e not in ['none', 'unknown', 'unavailable'] else status_text(s) -%}
+            {#- "cleaning" heißt bei ihm auch Wischen -> Tätigkeit aus dem Modus nehmen -#}
+            {%- if text.startswith('Saugt') and not text.startswith('Saugt und') -%}
+              {%- set text = {'vacuum': 'Saugt', 'mop': 'Wischt', 'vac_and_mop': 'Saugt und wischt'}.get(states('select.' ~ R ~ '_reinigungsmodus'), 'Reinigt') ~ text[5:] -%}
+            {%- endif -%}
+            {%- set trocknen = states('sensor.' ~ R ~ '_dock_verbleibende_zeit_zum_trocknen_des_mopps') | float(0) -%}
+            {%- if art == 'station' and trocknen > 0 %}{% set text = text ~ ' · Mopp trocknet' %}{% endif -%}
+            {%- set m2 = states('sensor.' ~ R ~ '_reinigungsbereich') | float(0) | round(0) | int -%}
+            {%- set min = states('sensor.' ~ R ~ '_reinigungszeit') | float(0) | round(0) | int -%}
+            {%- set auftrag = art in ['reinigt', 'pause'] or is_state('binary_sensor.' ~ R ~ '_reinigen', 'on') -%}
+            {%- if auftrag -%}
+              {%- set raum = states('sensor.' ~ R ~ '_aktueller_raum') -%}
+              {%- set info = (raum ~ ' · ' if raum not in ['unknown', 'unavailable'] else '') ~ (states('sensor.' ~ R ~ '_reinigungsfortschritt') | int(0)) ~ ' % · ' ~ m2 ~ ' m² · ' ~ min ~ ' min' -%}
+            {%- else -%}
+              {%- set ende = as_datetime(states('sensor.' ~ R ~ '_letztes_reinigungsende')) -%}
+              {%- set tage = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] -%}
+              {%- if ende -%}
+                {%- set l = as_local(ende) -%}
+                {%- set wann = 'heute' if l.date() == now().date() else 'gestern' if (now().date() - l.date()).days == 1 else tage[l.weekday()] ~ ' ' ~ l.strftime('%d.%m.') -%}
+                {%- set info = 'Zuletzt ' ~ wann ~ ' ' ~ l.strftime('%H:%M') ~ ' · ' ~ m2 ~ ' m² · ' ~ min ~ ' min' -%}
+              {%- else -%}{%- set info = '' -%}{%- endif -%}
+            {%- endif -%}
+            {{ art }};{{ text }};{{ akku }};{{ states('select.' ~ R ~ '_reinigungsmodus') }};{{ karte() }};{{ info }};{{ state_attr('vacuum.' ~ R, 'fan_speed') or '' }};{{ states('select.' ~ R ~ '_wisch_intensitat') }};{{ states('switch.' ~ R ~ '_bitte_nicht_storen') }};{{ states('sensor.' ~ R ~ '_reinigungsfortschritt') | int(0) }};{{ 1 if auftrag else 0 }}
+          # Räume der aktuellen Karte: "Name;an|..." (max. 9, Reihenfolge = Platz 0..8)
+          raeume: >-
+            {%- from 'saugroboter.jinja' import raum_liste -%}
+            {%- set liste = raum_liste().split(',') | reject('eq', '') | list -%}
+            {%- for r in liste -%}
+            {{ state_attr('input_boolean.saugroboter_' ~ r, 'friendly_name') }};{{ 1 if is_state('input_boolean.saugroboter_' ~ r, 'on') else 0 }}{{ '|' if not loop.last }}
+            {%- endfor -%}
+          # Verbrauchsteile "Name;Text;fällig|..."
+          wartung: >-
+            {%- from 'saugroboter.jinja' import wartung -%}{{ wartung() }}
+          # Station: "Frischwasser;Schmutzwasser;Reinigungsmittel" (1 = Problem) und Probleme als Text
+          station: >-
+            {%- set R = 'saugroboter' -%}
+            {{ 1 if is_state('binary_sensor.' ~ R ~ '_dock_frischwassertank', 'on') else 0 }};{{ 1 if is_state('binary_sensor.' ~ R ~ '_dock_schmutzwassertank', 'on') else 0 }};{{ 1 if is_state('binary_sensor.' ~ R ~ '_dock_reinigungsflussigkeit', 'on') else 0 }}
+          probleme: >-
+            {%- from 'saugroboter.jinja' import probleme -%}{{ probleme() }}
+          # Statistik "Reinigungen;m²;Stunden"
+          statistik: >-
+            {%- set R = 'saugroboter' -%}
+            {{ states('sensor.' ~ R ~ '_gesamtzahl_reinigungen') | int(0) }};{{ '{:,}'.format(states('sensor.' ~ R ~ '_gesamter_reinigungsbereich') | float(0) | round(0) | int) | replace(',', '.') }};{{ states('sensor.' ~ R ~ '_gesamtreinigungszeit') | float(0) | round(0) | int }}
+
+automation:
+  # Fertig-Meldung: Fenster auf dem Wohnzimmer-Display (bis zum Antippen) und Hinweis auf der Startseite
+  # (sensor.saugroboter_fertig_hinweis). Bewusst KEINE Nachricht ans Handy.
+  # Auslöser ist die Gesamtfläche: sie springt genau am Ende eines Auftrags, die Differenz ist die geputzte Fläche.
+  # (binary_sensor..._reinigen taugt nicht: folgen zwei Aufträge direkt aufeinander, geht er nie aus.)
+  - id: saugroboter_fertig
+    alias: Saugroboter – Meldung, wenn er fertig ist
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.saugroboter_gesamter_reinigungsbereich
+        not_from: ["unknown", "unavailable"]
+        not_to: ["unknown", "unavailable"]
+    conditions:
+      - "{{ trigger.from_state is not none and trigger.to_state is not none }}"
+    actions:
+      - variables:
+          m2: "{{ (trigger.to_state.state | float(0) - trigger.from_state.state | float(0)) | round(1) }}"
+      - delay: 5   # Beginn und Ende kommen mit derselben Abfrage, aber als eigene Sensoren
+      - variables:
+          text: >-
+            {%- from 'saugroboter.jinja' import karte, BEREICHE, probleme -%}
+            {%- set R = 'saugroboter' -%}
+            {#- läuft schon der nächste Auftrag, gilt der eingestellte Modus nicht mehr für den alten -#}
+            {%- set was = 'gereinigt' if is_state('binary_sensor.' ~ R ~ '_reinigen', 'on') else
+                 {'vacuum': 'gesaugt', 'mop': 'gewischt', 'vac_and_mop': 'gesaugt und gewischt'}.get(states('select.' ~ R ~ '_reinigungsmodus'), 'gereinigt') -%}
+            {%- set flaeche = ('%.0f' if m2 >= 10 else '%.1f') | format(m2) | replace('.', ',') -%}
+            {%- set von = as_datetime(states('sensor.' ~ R ~ '_letzter_reinigungsbeginn'), none) -%}
+            {%- set bis = as_datetime(states('sensor.' ~ R ~ '_letztes_reinigungsende'), none) -%}
+            {%- set dauer = ((bis - von).total_seconds() / 60) | round(0) | int if von and bis else 0 -%}
+            {%- set zeit = (dauer // 60) ~ ' h ' ~ (dauer % 60) ~ ' min' if dauer >= 60 else dauer ~ ' min' -%}
+            {{ BEREICHE[karte()] ~ ': ' if karte() in BEREICHE }}{{ flaeche }} m² {{ was }}{{ ' in ' ~ zeit if dauer > 0 }}, fertig um {{ (as_local(bis) if bis else now()).strftime('%H:%M') }} Uhr.
+            {%- set p = probleme() %}{% if p %} {{ p | replace('Saugroboter: ', '') | replace('|', ', ') }}.{% endif -%}
+          kurz: >-
+            {%- set R = 'saugroboter' -%}
+            {%- set von = as_datetime(states('sensor.' ~ R ~ '_letzter_reinigungsbeginn'), none) -%}
+            {%- set bis = as_datetime(states('sensor.' ~ R ~ '_letztes_reinigungsende'), none) -%}
+            {%- set dauer = ((bis - von).total_seconds() / 60) | round(0) | int if von and bis else 0 -%}
+            {%- set zeit = (dauer // 60) ~ ' h ' ~ (dauer % 60) ~ ' min' if dauer >= 60 else dauer ~ ' min' -%}
+            Saugroboter fertig um {{ (as_local(bis) if bis else now()).strftime('%H:%M') }} Uhr{{ ' (' ~ zeit ~ ')' if dauer > 0 }}
+      # sofort abgebrochene Aufträge nicht melden
+      - condition: template
+        value_template: "{{ m2 >= 1 }}"
+      # Hinweis auf der Startseite (Kachel Hinweise), wie bei der Wäsche – kein Handy
+      - event: saugroboter_fertig
+        event_data:
+          text: "{{ kurz }}"
+      - action: esphome.wohnzimmer_display_meldung
+        data:
+          titel: Saugroboter ist fertig
+          nachricht: "{{ text }}"
+
+  - id: saugroboter_meldung_schliessen
+    alias: Saugroboter – alte Fertig-Meldung am Display schließen, wenn er neu startet
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.saugroboter_reinigen
+        from: "off"
+        to: "on"
+    actions:
+      - action: esphome.wohnzimmer_display_meldung
+        data:
+          titel: ""
+          nachricht: ""
+
+script:
+  saugroboter_start_pause:
+    alias: Saugroboter starten / pausieren
+    description: >-
+      Reinigt gerade → Pause. Pausiert → weiter. Sonst neu starten: ausgewählte Räume der aktuellen
+      Karte (Raumreinigung) oder, wenn keiner ausgewählt ist, die ganze Karte. Modus (Saugen/Wischen) gilt wie eingestellt.
+    icon: mdi:play-pause
+    mode: single
+    sequence:
+      - variables:
+          zustand: "{{ states('vacuum.saugroboter') }}"
+          raeume: >-
+            {%- from 'saugroboter.jinja' import auswahl -%}{{ auswahl() }}
+      - choose:
+          - conditions: "{{ zustand == 'cleaning' }}"
+            sequence:
+              - action: vacuum.pause
+                target: {entity_id: vacuum.saugroboter}
+          - conditions: "{{ zustand == 'paused' }}"
+            sequence:
+              - action: vacuum.start
+                target: {entity_id: vacuum.saugroboter}
+          - conditions: "{{ raeume != '' }}"
+            sequence:
+              - action: vacuum.send_command
+                target: {entity_id: vacuum.saugroboter}
+                data:
+                  command: app_segment_clean
+                  params:
+                    - segments: "{{ (raeume | string).split(',') | map('int') | list }}"
+                      repeat: 1
+        default:
+          - action: vacuum.start
+            target: {entity_id: vacuum.saugroboter}
+
+  saugroboter_bereich:
+    alias: Saugroboter Karte wählen
+    description: Lädt eine Karte (0 = Karte 1, 1 = Karte 2). Nur wenn er nicht gerade reinigt.
+    icon: mdi:layers
+    mode: single
+    fields:
+      karte:
+        description: 0 = Karte 1, 1 = Karte 2
+        example: 0
+        required: true
+        selector:
+          select:
+            options:
+              - {label: Karte 1, value: "0"}
+              - {label: Karte 2, value: "1"}
+    sequence:
+      - condition: template
+        value_template: "{{ states('vacuum.saugroboter') not in ['cleaning', 'returning'] }}"
+      - action: select.select_option
+        target: {entity_id: select.saugroboter_ausgewahlte_karte}
+        data:
+          option: "Map {{ karte }}"
+
+  saugroboter_raum:
+    alias: Saugroboter Raum an/abwählen
+    description: Schaltet den Raum an Platz 0–8 der aktuellen Karte um (für das Display).
+    icon: mdi:floor-plan
+    mode: queued
+    fields:
+      platz:
+        example: 0
+        required: true
+        selector:
+          number: {min: 0, max: 8}
+    sequence:
+      - variables:
+          ziel: >-
+            {%- from 'saugroboter.jinja' import raum_liste -%}
+            {%- set liste = raum_liste().split(',') | reject('eq', '') | list -%}
+            {{ ('input_boolean.saugroboter_' ~ liste[platz | int]) if (platz | int) < liste | count else '' }}
+      - condition: template
+        value_template: "{{ ziel != '' }}"
+      - action: input_boolean.toggle
+        target:
+          entity_id: "{{ ziel }}"
+
+  saugroboter_raeume_leeren:
+    alias: Saugroboter Raumauswahl löschen
+    icon: mdi:selection-off
+    mode: single
+    sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: >-
+            {{ states.input_boolean | map(attribute='entity_id') | select('match', 'input_boolean.saugroboter_') | list }}

@@ -1,0 +1,27 @@
+# Sprache für den KI-Assistenten (Schritt 4, siehe ki-assistent/README.md).
+#
+# Sprechen über die HA-App (Handy/Tablet: Assist → Mikrofon), noch kein Satellit.
+# Whisper (Sprache → Text, Wyoming-Port 10300) und Piper (Text → Sprache, Port 10200) laufen auf dem KI-Rechner
+# (zurzeit Person1s PC). Die Wyoming-Einträge und die Pipeline-Einstellung
+# (stt/tts) kommen aus ki-assistent/ki.yaml über ki_einrichten.sh – hier nur die Erreichbarkeit.
+# Adresse wie in ki.yaml – bei Umzug hier mit ändern.
+
+command_line:
+  - binary_sensor:
+      name: Spracherkennung erreichbar
+      unique_id: ki_whisper_erreichbar
+      icon: mdi:microphone-message
+      device_class: connectivity
+      command: "nc -z -w 2 __KI_TAILSCALE_IP__ 10300 && echo on || echo off"
+      payload_on: "on"
+      payload_off: "off"
+      scan_interval: 120
+  - binary_sensor:
+      name: Sprachausgabe erreichbar
+      unique_id: ki_piper_erreichbar
+      icon: mdi:account-voice
+      device_class: connectivity
+      command: "nc -z -w 2 __KI_TAILSCALE_IP__ 10200 && echo on || echo off"
+      payload_on: "on"
+      payload_off: "off"
+      scan_interval: 120

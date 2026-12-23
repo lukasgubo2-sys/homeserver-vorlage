@@ -1,0 +1,7 @@
+{
+  "titel": "Nachtblau",
+  "stand": "2. Generation",
+  "text": "Die zweite Generation: dunkelblaue Karten, Leiste unten, Startseite mit „Als Nächstes“ und Strom-Ring.",
+  "taste": [530, 318, 255, 56],
+  "farben": {"fenster": "0x18213A", "taste": "0x2A3658", "text": "0xEEF2FF", "blass": "0x9AA6C1", "akzent": "0x6FB1FF", "auf_akzent": "0x0B1020"}
+}

@@ -1,0 +1,51 @@
+# Design des Wohnzimmer-Displays wählen (esphome/designs/, README -> Display-Designs).
+# Auswahl hier, im Dashboard „Zuhause“ oder am Display (Mehr -> Optionen -> Design). HA schreibt den Wunsch nach
+# /config/.display-design; auf dem Server spielt die systemd-Benutzer-Einheit display-design.path das Design per WLAN auf.
+# Was wirklich läuft, meldet das Display selbst: sensor.wohnzimmer_display_design. HA hat keinen Docker-Zugriff.
+
+input_select:
+  display_design:
+    name: Display-Design
+    icon: mdi:palette
+    options: ["Klassisch", "Nachtblau", "Farbig"]   # schreibt design.py anmelden
+
+shell_command:
+  # Mit Vorlage gibt es keine Umleitung mit ">", deshalb über sh -c
+  display_design_wechseln: >-
+    sh -c 'printf "%s" "$1" > /config/.display-design' sh "{{ design }}"
+
+automation:
+  - id: display_design_wechseln
+    alias: "Display: gewähltes Design aufspielen"
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id: input_select.display_design
+        not_from: ["unknown", "unavailable"]
+        not_to: ["unknown", "unavailable"]
+    conditions:
+      # nur echte Auswahl, nicht das Wiederherstellen beim Start und nicht der Abgleich unten
+      - "{{ trigger.from_state is not none and trigger.to_state.state != trigger.from_state.state }}"
+      - "{{ states('input_select.display_design') != states('sensor.wohnzimmer_display_design') }}"
+    actions:
+      - action: shell_command.display_design_wechseln
+        data:
+          design: "{{ states('input_select.display_design') }}"
+
+  - id: display_design_abgleich
+    alias: "Display: Auswahl zeigt das laufende Design"
+    triggers:
+      - trigger: state
+        entity_id: sensor.wohnzimmer_display_design
+      - trigger: homeassistant
+        event: start
+    conditions:
+      - "{{ states('sensor.wohnzimmer_display_design') in (state_attr('input_select.display_design', 'options') or []) }}"
+      - "{{ states('sensor.wohnzimmer_display_design') != states('input_select.display_design') }}"
+    actions:
+      - action: input_select.select_option
+        target:
+          entity_id: input_select.display_design
+        data:
+          option: "{{ states('sensor.wohnzimmer_display_design') }}"

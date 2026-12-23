@@ -1,0 +1,180 @@
+# Person1s Schreibtisch ("Steckdose Schreibtisch": PC, Monitor, Tastatur):
+# Strom aus, wenn der PC aus ist und Person1 weg ist oder schläft; wieder an beim Heimkommen und morgens.
+# Beim Heimkommen zusätzlich LED-Streifen blau (der linke Streifen hängt an dieser Steckdose).
+# PC aus = unter 15 W (am eigenen PC nachmessen: heruntergefahren meist unter 11 W).
+# Achtung: Energiesparmodus sieht genauso aus wie "aus" -> PC immer herunterfahren.
+
+input_boolean:
+  schreibtisch_automatik:
+    name: Schreibtisch – Strom automatisch aus
+    icon: mdi:power-plug-off
+
+input_datetime:
+  schreibtisch_morgens_an:
+    name: Schreibtisch – morgens wieder an
+    icon: mdi:weather-sunset-up
+    has_date: false
+    has_time: true
+
+template:
+  - binary_sensor:
+      - name: PC Person1
+        unique_id: pc_person1
+        device_class: power
+        icon: mdi:desktop-tower-monitor
+        delay_off: "00:01:00"
+        availability: "{{ is_number(states('sensor.steckdose_schreibtisch_leistung')) }}"
+        state: "{{ states('sensor.steckdose_schreibtisch_leistung') | float(0) >= 15 }}"
+  # Seite "licht" auf dem Wohnzimmer-Display: "Steckdose;PC" (je on/off/unavailable)
+  - sensor:
+      - name: Display Schreibtisch
+        unique_id: display_schreibtisch
+        icon: mdi:desk
+        state: "{{ states('switch.steckdose_schreibtisch') }};{{ states('binary_sensor.pc_person1') }}"
+
+script:
+  led_schreibtisch_umschalten:
+    alias: LED Schreibtisch an/aus (an = blau)
+    description: >-
+      Für die Taste am Display (Seite Licht): an -> aus, aus -> beide Streifen blau, volle Helligkeit.
+      Andere Farben weiter in Home Assistant (light.led_schreibtisch).
+    icon: mdi:led-strip-variant
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: light.led_schreibtisch
+            state: "on"
+        then:
+          - action: light.turn_off
+            target: {entity_id: light.led_schreibtisch}
+        else:
+          - action: light.turn_on
+            target: {entity_id: light.led_schreibtisch}
+            data:
+              rgb_color: [0, 0, 255]
+              brightness: 255
+
+  schreibtisch_strom:
+    alias: Schreibtisch – Strom ein/aus (sicher)
+    description: Schaltet die Steckdose ein; aus nur, wenn der PC aus ist (unter 15 W). Für die Taste am Display.
+    icon: mdi:desk
+    mode: single
+    sequence:
+      - if:
+          - condition: state
+            entity_id: switch.steckdose_schreibtisch
+            state: "off"
+        then:
+          - action: switch.turn_on
+            target:
+              entity_id: switch.steckdose_schreibtisch
+        else:
+          - condition: numeric_state
+            entity_id: sensor.steckdose_schreibtisch_leistung
+            below: 15
+          - action: switch.turn_off
+            target:
+              entity_id: switch.steckdose_schreibtisch
+
+automation:
+  - id: schreibtisch_strom_aus
+    alias: Schreibtisch – Strom aus (PC aus und Person1 weg oder schläft)
+    description: >-
+      Prüft alle 5 Minuten: PC seit 10 min aus, Steckdose seit mindestens 10 min an (nach dem Einschalten bleibt
+      also Zeit, den PC zu starten) und Person1 ist unterwegs ODER es ist nach 23 Uhr und in Person1s Zimmer ist
+      kein Licht an.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.schreibtisch_automatik
+        state: "on"
+      - condition: state
+        entity_id: switch.steckdose_schreibtisch
+        state: "on"
+        for: "00:10:00"
+      - condition: state
+        entity_id: binary_sensor.pc_person1
+        state: "off"
+        for: "00:10:00"
+      - condition: numeric_state
+        entity_id: sensor.steckdose_schreibtisch_leistung
+        below: 15
+      - condition: or
+        conditions:
+          - condition: state
+            entity_id: binary_sensor.person1_unterwegs
+            state: "on"
+          - condition: and
+            conditions:
+              - condition: time
+                after: "23:00:00"
+                before: input_datetime.schreibtisch_morgens_an
+              - >-
+                {{ ['light.wohnzimmer', 'light.lichtpanel', 'light.led_schreibtisch',
+                    'light.led_schreibtisch_links', 'light.led_schreibtisch_rechts']
+                   | select('is_state', 'on') | list | count == 0 }}
+    actions:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.steckdose_schreibtisch
+
+  - id: schreibtisch_strom_an
+    alias: Schreibtisch – Strom wieder an (heimgekommen oder morgens)
+    description: Morgens nur, wenn Person1 zuhause ist; sonst beim Heimkommen.
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.person1_unterwegs
+        from: "on"
+        to: "off"
+      - trigger: time
+        at: input_datetime.schreibtisch_morgens_an
+    conditions:
+      - condition: state
+        entity_id: input_boolean.schreibtisch_automatik
+        state: "on"
+      - condition: state
+        entity_id: binary_sensor.person1_unterwegs
+        state: "off"
+      - condition: state
+        entity_id: switch.steckdose_schreibtisch
+        state: "off"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.steckdose_schreibtisch
+
+  - id: led_schreibtisch_heimkommen
+    alias: Schreibtisch – LED blau beim Heimkommen
+    description: >-
+      Person1 kommt heim -> Steckdose Schreibtisch an (der linke LED-Streifen hängt daran), warten bis der
+      linke Controller wieder erreichbar ist (nach dem Einschalten ca. 10 s, höchstens 2 min), dann beide
+      Streifen blau, volle Helligkeit. Unabhängig vom Schalter "Strom automatisch aus".
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.person1_unterwegs
+        from: "on"
+        to: "off"
+    conditions:
+      - condition: state
+        entity_id: light.led_schreibtisch
+        state: "off"
+    actions:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.steckdose_schreibtisch
+      - wait_template: "{{ states('light.led_schreibtisch_links') not in ['unavailable', 'unknown'] }}"
+        timeout: "00:02:00"
+        continue_on_timeout: true
+      - delay: 2
+      - action: light.turn_on
+        target:
+          entity_id: light.led_schreibtisch
+        data:
+          rgb_color: [0, 0, 255]
+          brightness: 255

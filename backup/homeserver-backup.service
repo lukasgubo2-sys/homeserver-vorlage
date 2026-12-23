@@ -1,0 +1,11 @@
+[Unit]
+Description=Homeserver-Backup auf Person1s PC (siehe ~/homeserver/backup)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/homeserver/backup/homeserver-backup.sh --taeglich
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=3h

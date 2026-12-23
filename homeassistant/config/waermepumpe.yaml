@@ -1,0 +1,435 @@
+# Wärmepumpe über die Cloud-Integration des Herstellers (__WP_INTEGRATION__ = Kurzname der Integration, z. B. aus der Adresse
+# ihrer Seite in Home Assistant). Viele Hersteller erlauben nur eine begrenzte Zahl Abfragen pro Tag, danach ist gesperrt.
+# Die Integration würde alle 60 s abfragen (= 1440/Tag, oft zu viel, weil App und Neustarts mitzählen).
+# Deshalb ist "Abfragen aktivieren" in den Systemoptionen der Integration AUS und diese Automation
+# aktualisiert alle 2 Minuten (= 720/Tag). Nur die Sensoren laufen in der Integration über eine gemeinsame Abfrage;
+# Binärsensoren, Heizkreise, Warmwasser, Zahlen und Auswahl fragen sich selbst ab. Sie werden direkt danach
+# aktualisiert und nutzen den 60-s-Zwischenspeicher der Integration (keine zusätzliche Abfrage beim Hersteller).
+
+automation:
+  - id: waermepumpe_aktualisieren
+    alias: Wärmepumpe aktualisieren (alle 2 min)
+    description: Ersetzt die 60-s-Abfrage der Integration, damit das Tageslimit des Herstellers nicht erreicht wird.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/2"
+    actions:
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.waermepumpe_aussentemperatur
+      - action: homeassistant.update_entity
+        target:
+          entity_id: >-
+            {{ integration_entities('__WP_INTEGRATION__') | reject('match', 'sensor\\.|button\\.')
+               | select('in', states | map(attribute='entity_id') | list) | list }}
+
+# Daten für das Wohnzimmer-Display (Kachel auf der Klima-Seite + Seite "heizung"), ein Attribut, durch ";" getrennt:
+# 0 Verdichter-Phase, 1 Verdichter an (1/0), 2 Leistung W, 3 Außen °C, 4 Vorlauf Heizkörper, 5 Vorlauf Fußbodenheizung,
+# 6 Pumpe Heizkörper (1/0), 7 Pumpe Fußbodenheizung (1/0), 8 Warmwasser ist, 9 Warmwasser soll, 10 Einmal-Aufheizen (1/0),
+# 11 Jahresarbeitszahl, 12 Programm Heizkörper, 13 Programm Fußbodenheizung, 14 Strom diesen Monat kWh, 15 erreichbar (1/0),
+# 16 Kompressorstarts letzte 24 h, 17 Kompressor-Laufzeit letzte 24 h (Stunden),
+# 18 Zirkulationspumpe (zirkulation.yaml): "" Relais > 5 min nicht erreichbar, "0" aus, "an" an ohne Timer, sonst Restminuten
+template:
+  - sensor:
+      - name: Display Wärmepumpe
+        unique_id: display_waermepumpe
+        icon: mdi:heat-pump
+        state: "{{ states('binary_sensor.waermepumpe_kompressor') }}"
+        attributes:
+          daten: >-
+            {%- macro z(e, f='%.1f') -%}{%- set v = states(e) -%}{{ (f | format(v | float)) if is_number(v) else '' }}{%- endmacro -%}
+            {%- macro b(e) -%}{{ '1' if is_state(e, 'on') else '0' }}{%- endmacro -%}
+            {%- set monat = states('sensor.waermepumpe_heizung_stromverbrauch_diesen_monat') | float(0)
+                          + states('sensor.waermepumpe_ww_stromverbrauch_diesen_monat') | float(0) -%}
+            {%- set da = states('sensor.waermepumpe_aussentemperatur') not in ['unavailable', 'unknown'] -%}
+            {{ states('sensor.waermepumpe_kompressor_phase') }};{{ b('binary_sensor.waermepumpe_kompressor') }};
+            {{- z('sensor.waermepumpe_wechselrichter_leistung', '%.0f') }};{{ z('sensor.waermepumpe_aussentemperatur') }};
+            {{- z('sensor.waermepumpe_heizkoerper_vorlauftemperatur') }};{{ z('sensor.waermepumpe_fussbodenheizung_vorlauftemperatur') }};
+            {{- b('binary_sensor.waermepumpe_heizkoerper_pumpe') }};{{ b('binary_sensor.waermepumpe_fussbodenheizung_pumpe') }};
+            {{- z('sensor.waermepumpe_ww_speichertemperatur') }};{{ z('number.waermepumpe_ww_temperatur', '%.0f') }};
+            {{- b('binary_sensor.waermepumpe_einmalige_ladung') }};{{ z('sensor.waermepumpe_saisonale_arbeitszahl') }};
+            {{- state_attr('climate.heizkoerper', 'preset_mode') or '' }};{{ state_attr('climate.fussbodenheizung', 'preset_mode') or '' }};
+            {{- '%.0f' | format(monat) }};{{ '1' if da else '0' }}
+            {{- ';' }}{{ z('sensor.waermepumpe_kompressorstarts_24_h', '%.0f') }};{{ z('sensor.waermepumpe_kompressor_laufzeit_24_h') }}
+            {%- set zp = states('switch.zirkulationspumpe') -%}
+            {%- set ende = state_attr('timer.zirkulationspumpe', 'finishes_at') -%}
+            {#- Das Relais (schwaches WLAN) ist oft 1–2 min weg: erst nach 5 min "nicht erreichbar" zeigen -#}
+            {%- set weg = zp in ['unavailable', 'unknown'] -%}
+            {%- set kurz = weg and states.switch.zirkulationspumpe is not none
+                and (now() - states.switch.zirkulationspumpe.last_changed).total_seconds() < 300 -%}
+            {{- ';' }}{%- if zp != 'off' and is_state('timer.zirkulationspumpe', 'active') and ende -%}
+              {{- [((as_datetime(ende) - now()).total_seconds() / 60) | round(0, 'ceil') | int, 1] | max }}
+            {%- elif zp == 'off' or kurz -%}0
+            {%- elif zp != 'on' -%}
+            {%- else -%}an{%- endif -%}
+
+  # Laufzeit je Start: Stunden am Stück im Mittel (letzte 24 h). Läuft er durch (0 Starts), ist es die ganze Laufzeit.
+  - sensor:
+      - name: Wärmepumpe Laufzeit je Start (24 h)
+        unique_id: waermepumpe_kompressor_laufzeit_je_start_24_h
+        default_entity_id: sensor.waermepumpe_kompressor_laufzeit_je_start_24_h
+        icon: mdi:timer-outline
+        device_class: duration
+        unit_of_measurement: h
+        state_class: measurement
+        # "nicht verfügbar" statt "unbekannt", wenn eine Quelle fehlt (wie die übrigen Zahlen-Sensoren)
+        availability: >-
+          {{ is_number(states('sensor.waermepumpe_kompressorstarts_24_h'))
+             and is_number(states('sensor.waermepumpe_kompressor_laufzeit_24_h')) }}
+        state: >-
+          {%- set s = states('sensor.waermepumpe_kompressorstarts_24_h') | float(0) -%}
+          {%- set h = states('sensor.waermepumpe_kompressor_laufzeit_24_h') | float(0) -%}
+          {{ (h / ([s, 1] | max)) | round(1) }}
+
+  # Verläufe für die Display-Seite "Wärmepumpe – Verlauf" (Listen mit Komma, ältester Wert zuerst):
+  # k = Anteil Kompressor an (%), p = mittlere Leistung (W), s = Kompressorstarts im Abschnitt.
+  # z_s merkt sich den Zählerstand vom letzten Mal für die Differenz.
+  # 24 h: alle 10 min (144 Werte)
+  - trigger:
+      - trigger: time_pattern
+        minutes: "/10"
+    sensor:
+      - name: Display Verlauf Wärmepumpe
+        unique_id: display_verlauf_waermepumpe
+        default_entity_id: sensor.display_verlauf_waermepumpe
+        icon: mdi:chart-line
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          z_s: &zs >-
+            {%- set c = states('sensor.waermepumpe_kompressor_starts') -%}
+            {{ c if is_number(c) else (this.attributes.z_s if this.attributes is defined and this.attributes.z_s is defined else '') }}
+          k: >-
+            {%- set a = this.attributes.k if this.attributes is defined and this.attributes.k is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set v = states('sensor.waermepumpe_kompressor_anteil_10_min') -%}
+            {%- set neu = (v | float | round(0) | int | string) if is_number(v) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-144:] | join(',') }}
+          p: >-
+            {%- set a = this.attributes.p if this.attributes is defined and this.attributes.p is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set v = states('sensor.waermepumpe_leistung_mittel_10_min') -%}
+            {%- set neu = (v | float | round(0) | int | string) if is_number(v) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-144:] | join(',') }}
+          s: >-
+            {%- set a = this.attributes.s if this.attributes is defined and this.attributes.s is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set o = this.attributes.z_s if this.attributes is defined and this.attributes.z_s is defined else none -%}
+            {%- set c = states('sensor.waermepumpe_kompressor_starts') -%}
+            {%- set neu = ((c | int - o | int) | string) if (is_number(c) and is_number(o) and c | int >= o | int) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-144:] | join(',') }}
+  # 7 Tage: jede volle Stunde (168 Werte)
+  - trigger:
+      - trigger: time_pattern
+        minutes: 0
+    sensor:
+      - name: Display Woche Wärmepumpe
+        unique_id: display_woche_waermepumpe
+        default_entity_id: sensor.display_woche_waermepumpe
+        icon: mdi:chart-bar
+        state: "{{ now().strftime('%H:%M') }}"
+        attributes:
+          z_s: *zs
+          k: >-
+            {%- set a = this.attributes.k if this.attributes is defined and this.attributes.k is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set v = states('sensor.waermepumpe_kompressor_anteil_1_h') -%}
+            {%- set neu = (v | float | round(0) | int | string) if is_number(v) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-168:] | join(',') }}
+          p: >-
+            {%- set a = this.attributes.p if this.attributes is defined and this.attributes.p is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set v = states('sensor.waermepumpe_leistung_mittel_1_h') -%}
+            {%- set neu = (v | float | round(0) | int | string) if is_number(v) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-168:] | join(',') }}
+          s: >-
+            {%- set a = this.attributes.s if this.attributes is defined and this.attributes.s is defined else '' -%}
+            {%- set alt = (a | join(',')) if (a is iterable and a is not string) else ('' if a is none else a | string) -%}
+            {%- set o = this.attributes.z_s if this.attributes is defined and this.attributes.z_s is defined else none -%}
+            {%- set c = states('sensor.waermepumpe_kompressor_starts') -%}
+            {%- set neu = ((c | int - o | int) | string) if (is_number(c) and is_number(o) and c | int >= o | int) else '' -%}
+            {{ ((alt.split(',') if alt else []) + [neu])[-168:] | join(',') }}
+
+  # ---------- Effizienz: erzeugte Wärme und Arbeitszahl (nur messen) ----------
+  # Wärme = Volumenstrom × 1,163 kWh/(m³·K) × (Vorlauf Sekundärkreis − Rücklauf). Gilt für Heizen und Warmwasser
+  # (beides läuft über den Sekundärkreis). Abtauen zieht Wärme aus dem Wasser → kurz negativ, wird bewusst
+  # NICHT abgeschnitten, sonst wäre die Arbeitszahl zu gut. Prüfung: bei stehendem Verdichter und
+  # laufender Pumpe zeigt die Spreizung im Mittel 0,1 K (Fühlerfehler ~3 %).
+  # Strom = Messzange Außengerät (Verdichter + Lüfter + Regelung außen); Pumpen der Inneneinheit fehlen darin.
+  - sensor:
+      - name: Waermepumpe Waermeleistung
+        unique_id: waermepumpe_waermeleistung
+        icon: mdi:heat-wave
+        device_class: power
+        unit_of_measurement: kW
+        state_class: measurement
+        availability: >-
+          {{ is_number(states('sensor.waermepumpe_volumenstrom'))
+             and is_number(states('sensor.waermepumpe_sekundaerkreis_vorlauftemperatur'))
+             and is_number(states('sensor.waermepumpe_ruecklauftemperatur')) }}
+        state: >-
+          {{ (states('sensor.waermepumpe_volumenstrom') | float * 1.163
+              * (states('sensor.waermepumpe_sekundaerkreis_vorlauftemperatur') | float
+                 - states('sensor.waermepumpe_ruecklauftemperatur') | float)) | round(2) }}
+      - name: Waermepumpe Arbeitszahl heute
+        unique_id: waermepumpe_arbeitszahl_heute
+        icon: mdi:speedometer
+        state_class: measurement
+        # erst ab 1 kWh Strom, sonst springt der Wert kurz nach Mitternacht wild
+        availability: >-
+          {{ is_number(states('sensor.waermepumpe_waerme_tag')) and states('sensor.waermepumpe_strom_tag') | float(0) >= 1 }}
+        state: >-
+          {{ (states('sensor.waermepumpe_waerme_tag') | float / states('sensor.waermepumpe_strom_tag') | float) | round(2) }}
+      - name: Waermepumpe Arbeitszahl gestern
+        unique_id: waermepumpe_arbeitszahl_gestern
+        icon: mdi:speedometer
+        state_class: measurement
+        availability: >-
+          {{ is_number(state_attr('sensor.waermepumpe_waerme_tag', 'last_period'))
+             and state_attr('sensor.waermepumpe_strom_tag', 'last_period') | float(0) >= 1 }}
+        state: >-
+          {{ (state_attr('sensor.waermepumpe_waerme_tag', 'last_period') | float
+              / state_attr('sensor.waermepumpe_strom_tag', 'last_period') | float) | round(2) }}
+        attributes:
+          waerme_kwh: "{{ state_attr('sensor.waermepumpe_waerme_tag', 'last_period') | float(0) | round(1) }}"
+          strom_kwh: "{{ state_attr('sensor.waermepumpe_strom_tag', 'last_period') | float(0) | round(1) }}"
+  - sensor:
+      - name: Waermepumpe Zirkulation Laufzeit je Start 24 h
+        unique_id: waermepumpe_zirkulation_laufzeit_je_start_24_h
+        icon: mdi:timer-outline
+        unit_of_measurement: min
+        state_class: measurement
+        availability: "{{ states('sensor.waermepumpe_zirkulation_starts_24_h') | int(0) > 0 }}"
+        state: >-
+          {{ (states('sensor.waermepumpe_zirkulation_laufzeit_24_h') | float(0)
+              / states('sensor.waermepumpe_zirkulation_starts_24_h') | int(1)) | round(1) }}
+
+# ---------- Analyse Kompressor (nur messen, keine Steuerung) ----------
+# Jeder Kompressorstart verschleißt; gut ist: wenige Starts, lange Laufzeiten am Stück.
+# Fenster "letzte 24 h" (gleitend) statt "seit 0 Uhr": der Wert ist zu jeder Uhrzeit vergleichbar.
+# Die Namen sind ohne Umlaut, damit die Entitäts-IDs "waermepumpe_..." lauten; der Anzeigename kommt aus customize.
+homeassistant:
+  customize:
+    sensor.waermepumpe_kompressorstarts_24_h:
+      friendly_name: Wärmepumpe Kompressorstarts 24 h
+    sensor.waermepumpe_kompressor_laufzeit_24_h:
+      friendly_name: Wärmepumpe Kompressor-Laufzeit 24 h
+    sensor.waermepumpe_waermeleistung:
+      friendly_name: Wärmepumpe Wärmeleistung
+    sensor.waermepumpe_waermemenge:
+      friendly_name: Wärmepumpe Wärmemenge
+    sensor.waermepumpe_waerme_tag:
+      friendly_name: Wärmepumpe Wärme heute
+    sensor.waermepumpe_strom_tag:
+      friendly_name: Wärmepumpe Strom heute (Messzange)
+    sensor.waermepumpe_arbeitszahl_heute:
+      friendly_name: Wärmepumpe Arbeitszahl heute
+    sensor.waermepumpe_arbeitszahl_gestern:
+      friendly_name: Wärmepumpe Arbeitszahl gestern
+    sensor.waermepumpe_zirkulation_starts_24_h:
+      friendly_name: Zirkulation Starts 24 h
+    sensor.waermepumpe_zirkulation_laufzeit_24_h:
+      friendly_name: Zirkulation Laufzeit 24 h
+    sensor.waermepumpe_zirkulation_starts_heute:
+      friendly_name: Zirkulation Starts heute
+    sensor.waermepumpe_zirkulation_laufzeit_heute:
+      friendly_name: Zirkulation Laufzeit heute
+    sensor.waermepumpe_zirkulation_anlage_laufzeit_24_h:
+      friendly_name: Zirkulation laut Anlage 24 h
+    sensor.waermepumpe_zirkulation_anlage_laufzeit_heute:
+      friendly_name: Zirkulation laut Anlage heute
+    sensor.waermepumpe_zirkulation_laufzeit_je_start_24_h:
+      friendly_name: Zirkulation Ø je Start 24 h
+
+# Starts = Zählerstand jetzt minus Zählerstand vor 24 h (aus der HA-Datenbank, zählt auch Starts zwischen zwei Abfragen)
+sql:
+  - name: Waermepumpe Kompressorstarts 24 h
+    unique_id: waermepumpe_kompressorstarts_24_h
+    icon: mdi:counter
+    state_class: measurement
+    column: starts
+    query: >-
+      WITH z AS (
+        SELECT s.last_updated_ts AS ts, CAST(s.state AS INTEGER) AS v
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'sensor.waermepumpe_kompressor_starts' AND s.state GLOB '[0-9]*'
+      )
+      SELECT (SELECT v FROM z ORDER BY ts DESC LIMIT 1)
+           - COALESCE((SELECT v FROM z WHERE ts <= CAST(strftime('%s', 'now') AS REAL) - 86400 ORDER BY ts DESC LIMIT 1),
+                      (SELECT v FROM z ORDER BY ts LIMIT 1)) AS starts
+
+  # ---------- Zirkulationspumpe (nur messen) ----------
+  # Zwei Signale: das WLAN-Relais (switch.zirkulationspumpe, Taste 15 min, zirkulation.yaml) und der
+  # Zirkulationsausgang laut Anlage (binary_sensor.waermepumpe_ww_zirkulationspumpe, Zeitprogramm der Anlage).
+  # Das Relais ist wegen schwachem WLAN oft 1–2 min "nicht verfügbar": diese Zeilen werden übersprungen, der letzte
+  # bekannte Zustand gilt weiter (sonst würde jeder Aussetzer als neuer Start zählen). Start = an nach aus.
+  # "heute"-Werte steigen nur und fallen um Mitternacht auf 0 → Langzeitstatistik liefert die Balken pro Tag.
+  - name: Waermepumpe Zirkulation Starts 24 h
+    unique_id: waermepumpe_zirkulation_starts_24_h
+    icon: mdi:counter
+    state_class: measurement
+    column: starts
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'switch.zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now') AS REAL) - 86400 AS s)
+      SELECT COUNT(*) AS starts FROM w, b WHERE st = 'on' AND (prev IS NULL OR prev = 'off') AND ts >= b.s
+  - name: Waermepumpe Zirkulation Laufzeit 24 h
+    unique_id: waermepumpe_zirkulation_laufzeit_24_h
+    icon: mdi:timer-play-outline
+    unit_of_measurement: min
+    state_class: measurement
+    column: minuten
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'switch.zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now') AS REAL) - 86400 AS s)
+      SELECT ROUND(COALESCE(SUM(MAX(0, MIN(COALESCE(nxt, b.jetzt), b.jetzt) - MAX(ts, b.s))), 0) / 60.0, 1) AS minuten
+      FROM w, b WHERE st = 'on'
+  - name: Waermepumpe Zirkulation Starts heute
+    unique_id: waermepumpe_zirkulation_starts_heute
+    icon: mdi:counter
+    state_class: total_increasing
+    column: starts
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'switch.zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now', 'localtime', 'start of day', 'utc') AS REAL) AS s)
+      SELECT COUNT(*) AS starts FROM w, b WHERE st = 'on' AND (prev IS NULL OR prev = 'off') AND ts >= b.s
+  - name: Waermepumpe Zirkulation Laufzeit heute
+    unique_id: waermepumpe_zirkulation_laufzeit_heute
+    icon: mdi:timer-play-outline
+    unit_of_measurement: min
+    state_class: total_increasing
+    column: minuten
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'switch.zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now', 'localtime', 'start of day', 'utc') AS REAL) AS s)
+      SELECT ROUND(COALESCE(SUM(MAX(0, MIN(COALESCE(nxt, b.jetzt), b.jetzt) - MAX(ts, b.s))), 0) / 60.0, 1) AS minuten
+      FROM w, b WHERE st = 'on'
+  - name: Waermepumpe Zirkulation Anlage Laufzeit 24 h
+    unique_id: waermepumpe_zirkulation_anlage_laufzeit_24_h
+    icon: mdi:calendar-clock
+    unit_of_measurement: h
+    state_class: measurement
+    column: stunden
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'binary_sensor.waermepumpe_ww_zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now') AS REAL) - 86400 AS s)
+      SELECT ROUND(COALESCE(SUM(MAX(0, MIN(COALESCE(nxt, b.jetzt), b.jetzt) - MAX(ts, b.s))), 0) / 3600.0, 2) AS stunden
+      FROM w, b WHERE st = 'on'
+  - name: Waermepumpe Zirkulation Anlage Laufzeit heute
+    unique_id: waermepumpe_zirkulation_anlage_laufzeit_heute
+    icon: mdi:calendar-clock
+    unit_of_measurement: h
+    state_class: total_increasing
+    column: stunden
+    query: >-
+      WITH z AS (
+        SELECT s.state AS st, s.last_updated_ts AS ts
+        FROM states s JOIN states_meta m ON s.metadata_id = m.metadata_id
+        WHERE m.entity_id = 'binary_sensor.waermepumpe_ww_zirkulationspumpe' AND s.state IN ('on', 'off')
+          AND s.last_updated_ts > CAST(strftime('%s', 'now') AS REAL) - 4 * 86400
+      ),
+      w AS (SELECT st, ts, LAG(st) OVER (ORDER BY ts) AS prev, LEAD(ts) OVER (ORDER BY ts) AS nxt FROM z),
+      b AS (SELECT CAST(strftime('%s', 'now') AS REAL) AS jetzt, CAST(strftime('%s', 'now', 'localtime', 'start of day', 'utc') AS REAL) AS s)
+      SELECT ROUND(COALESCE(SUM(MAX(0, MIN(COALESCE(nxt, b.jetzt), b.jetzt) - MAX(ts, b.s))), 0) / 3600.0, 2) AS stunden
+      FROM w, b WHERE st = 'on'
+
+sensor:
+  - platform: history_stats
+    name: Waermepumpe Kompressor-Laufzeit 24 h
+    unique_id: waermepumpe_kompressor_laufzeit_24_h
+    entity_id: binary_sensor.waermepumpe_kompressor
+    state: "on"
+    type: time
+    start: "{{ now() - timedelta(hours=24) }}"
+    end: "{{ now() }}"
+  # Hilfswerte für die Display-Diagramme (nicht in der Datenbank, siehe recorder in configuration.yaml)
+  - platform: history_stats
+    name: waermepumpe_kompressor_anteil_10_min
+    unique_id: waermepumpe_kompressor_anteil_10_min
+    entity_id: binary_sensor.waermepumpe_kompressor
+    state: "on"
+    type: ratio
+    start: "{{ now() - timedelta(minutes=10) }}"
+    end: "{{ now() }}"
+  - platform: history_stats
+    name: waermepumpe_kompressor_anteil_1_h
+    unique_id: waermepumpe_kompressor_anteil_1_h
+    entity_id: binary_sensor.waermepumpe_kompressor
+    state: "on"
+    type: ratio
+    start: "{{ now() - timedelta(hours=1) }}"
+    end: "{{ now() }}"
+  - platform: statistics
+    name: waermepumpe_leistung_mittel_10_min
+    unique_id: waermepumpe_leistung_mittel_10_min
+    entity_id: sensor.waermepumpe_wechselrichter_leistung
+    state_characteristic: average_step
+    max_age:
+      minutes: 10
+    keep_last_sample: true
+    precision: 0
+  - platform: statistics
+    name: waermepumpe_leistung_mittel_1_h
+    unique_id: waermepumpe_leistung_mittel_1_h
+    entity_id: sensor.waermepumpe_wechselrichter_leistung
+    state_characteristic: average_step
+    max_age:
+      hours: 1
+    keep_last_sample: true
+    precision: 0
+  # Erzeugte Wärme aufsummiert (kWh). "left", weil sich die Werte des Herstellers nur alle 2 min sprunghaft ändern.
+  - platform: integration
+    name: Waermepumpe Waermemenge
+    unique_id: waermepumpe_waermemenge
+    source: sensor.waermepumpe_waermeleistung
+    method: left
+    round: 2
+    max_sub_interval:
+      minutes: 5
+
+# Tageswerte für die Arbeitszahl (Attribut last_period = gestern)
+utility_meter:
+  waermepumpe_waerme_tag:
+    name: Waermepumpe Waerme Tag
+    unique_id: waermepumpe_waerme_tag
+    source: sensor.waermepumpe_waermemenge
+    cycle: daily
+    periodically_resetting: false
+    # Abtauen = kurz negative Wärme: muss abgezogen werden (sonst ignoriert der Zähler Rückgänge)
+    net_consumption: true
+  waermepumpe_strom_tag:
+    name: Waermepumpe Strom Tag
+    unique_id: waermepumpe_strom_tag
+    source: sensor.waermepumpe_messzange_energie
+    cycle: daily
+    periodically_resetting: false

@@ -1,0 +1,28 @@
+services:
+  homeassistant:
+    container_name: homeassistant
+    stop_grace_period: 2m   # Datenbank sauber schließen (Docker-Standard wären nur 10 s)
+    image: ghcr.io/home-assistant/home-assistant:stable
+    network_mode: host
+    restart: unless-stopped
+    logging:            # Docker-Log begrenzen (max. 3 x 10 MB)
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # SELinux-Trennung aus, sonst kein Zugriff auf /run/dbus (Bluetooth)
+    security_opt:
+      - label=disable
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./config:/config:Z
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+      # Fotos für die Diashow des Wohnzimmer-Displays (Netzlaufwerk Fotos/Bilderrahmen)
+      - ${HOME}/fotos/Bilderrahmen:/media/bilderrahmen:ro
+      # KI-Bericht (ki_bericht.yaml): Bericht-Skript und Anweisung an die KI, nur lesend
+      - ${HOME}/homeserver/ki-assistent/tools:/ki-tools:ro
+    devices:
+      # fester Pfad, damit ZHA den Stick immer wiederfindet
+      - /dev/serial/by-id/__ZIGBEE_STICK__:/dev/serial/by-id/__ZIGBEE_STICK__

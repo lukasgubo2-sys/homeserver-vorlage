@@ -1,0 +1,162 @@
+# KI-Assistent in Home Assistant: Agenten, Pipeline, Freigaben, Aliase.
+# Umsetzen mit:  sh ~/homeserver/ki-assistent/tools/ki_einrichten.sh
+# Das Skript stellt genau diesen Zustand her und kann beliebig oft laufen.
+#
+# Umzug auf ein anderes Gerät (z. B. einen Laptop): neuen Agenten unter "agenten" eintragen (url, modell),
+# bei "pipeline.agent" auswählen, Skript laufen lassen. Alte Agenten bleiben, bis man sie hier löscht und
+# in HA (Einstellungen → Geräte & Dienste → Ollama) entfernt – das Skript löscht keine Agenten.
+
+agenten:
+  # Beispiel: PC mit 8-GB-Grafikkarte, Ollama. Nicht dauerhaft an
+  # (Schreibtisch-Steckdose geht bei Abwesenheit aus) → für Tests, nicht für Dauerbetrieb.
+  - name: KI-Test PC
+    url: http://__KI_TAILSCALE_IP__:11434   # Tailscale-IP des KI-Rechners
+    modell: haus-ki:latest  # mit ":latest", sonst will HA es herunterladen. Eigenes Modell aus einem
+                         # Modelfile: qwen3.5:9b, Temperatur 0,3, presence_penalty 0; ohne eigenes: qwen3.5:9b
+    num_ctx: 16384       # Kontext: Prompt + Werkzeuge + Entitäten sind schon ~7.700 Tokens, 8192 war fast voll
+    max_history: 10      # Nachrichten, die im Gespräch behalten werden
+    keep_alive: 900      # s; danach gibt Ollama die 5,6 GB Grafikspeicher am PC wieder frei
+    think: true          # Nachdenken an: ohne erfand qwen3.5:9b Werte und brach nach "Ich frage … ab" ab;
+                         # mit: richtige Antworten, dafür ~15–55 s statt 5–40 s.
+    aufgaben: true       # zusätzlich Aufgaben-KI "KI-Test PC Aufgaben" (ai_task.…) für Automationen, z. B. KI-Bericht (Schritt 3)
+    aufgaben_think: false  # Aufgaben-KI ohne Nachdenken: Bericht mit think 208 s und leer, ohne 4–15 s
+
+  # Beispiel für einen zweiten, stärkeren Rechner:
+  # - name: KI Laptop
+  #   url: http://<tailscale-ip-laptop>:11434
+  #   modell: qwen3.6:27b-mlx
+  #   num_ctx: 16384
+  #   max_history: 20
+  #   keep_alive: -1
+  #   think: false
+  #   aufgaben: true
+  #   aufgaben_think: false
+
+# Sprache (Schritt 4): Whisper (Sprache → Text) und Piper (Text → Sprache) über das Wyoming-Protokoll.
+# Läuft auf dem KI-Rechner auf der CPU (die Grafikkarte bleibt für Ollama).
+# Umzug: host ändern, Skript laufen lassen, alte Wyoming-Einträge in HA löschen; auch ki_sprache.yaml anpassen (Server).
+sprache:
+  stt:
+    host: __KI_TAILSCALE_IP__
+    port: 10300        # Whisper "small", int8 auf der CPU: 3,8 s Sprache in 1,8 s
+    sprache: de
+  tts:
+    host: __KI_TAILSCALE_IP__
+    port: 10200        # Piper
+    sprache: de_DE
+    stimme: de_DE-thorsten-high
+
+pipeline:
+  name: KI-Assistent
+  agent: KI-Test PC
+  sprache: de
+  # Einfache Befehle ("Licht Flur an") erledigt HA selbst, auch wenn der KI-Rechner aus ist.
+  lokal_zuerst: true
+
+# Neue Geräte NICHT automatisch für Assist freigeben (HA-Standard wäre ja).
+neue_automatisch_freigeben: false
+
+# Alles, was nicht hier steht, wird für Assist (alle Agenten, auch den eingebauten) NICHT freigegeben.
+freigaben:
+  steuern:
+    # Wohnzimmerlampe
+    - light.wohnzimmerlampe
+    - scene.wohnzimmerlampe_fernsehen
+    - scene.wohnzimmerlampe_lesen
+    - scene.wohnzimmerlampe_standard
+    - script.wohnzimmerlampe_helligkeit
+    # Person1s Zimmer (die Lampengruppe heißt "wohnzimmer"!)
+    - light.wohnzimmer
+    - scene.wohnzimmer_konzentrieren
+    - scene.wohnzimmer_hell
+    - scene.wohnzimmer_nachtlicht
+    - scene.wohnzimmer_rot
+    - scene.wohnzimmer_lila
+    - scene.wohnzimmer_bunt
+    - light.led_schreibtisch
+    - script.led_schreibtisch_umschalten
+    # Flure
+    - switch.licht_flur
+    - switch.licht_flur_2
+    # Klimaanlage Person1 (lieber das Ziel ändern als von Hand schalten)
+    - climate.klimaanlage_person1
+    - input_boolean.klima_person1_automatik
+    - input_number.klima_person1_ziel_tag
+    - script.klimaanlage_ein_aus
+    # Saugroboter
+    - vacuum.saugroboter
+    - script.saugroboter_raum
+    - script.saugroboter_bereich
+    - script.saugroboter_start_pause
+    # Musik, Fernseher
+    - media_player.musikanlage
+    - script.display_musik_radio_spielen
+    - script.display_musik_playlist_spielen
+    - media_player.fernseher
+    # Sonstiges
+    - script.weihnachtsstern_umschalten
+    - script.lampensignal_beenden
+    - script.waesche_ausgeraeumt
+    - todo.wocheneinkauf
+    - todo.einkaufsliste
+    - todo.aufgaben
+    - script.essen_liste_senden
+
+  lesen:
+    # Räume und Wetter
+    - weather.forecast_home
+    - sensor.aussen_temperatur
+    - sensor.aussen_luftfeuchtigkeit
+    - sensor.wohnzimmer_temperatur
+    - sensor.wohnzimmer_luftfeuchtigkeit
+    - sensor.person1_wohnzimmer_temperatur
+    - sensor.person1_wohnzimmer_luftfeuchtigkeit
+    - sensor.person1_bett_temperatur
+    - sensor.schlafzimmer_temperatur
+    - sensor.bad_temperatur
+    - sensor.bad_luftfeuchtigkeit
+    - binary_sensor.bad_fenster_offen_verdacht
+    - sensor.wetterwarnung_aktuell
+    # Strom
+    - input_number.strompreis
+    - sensor.netzleistung_gesamt
+    - sensor.netzbezug_heute
+    - sensor.einspeisung_heute
+    - sensor.stromkosten_heute
+    - sensor.haus_grundlast_nachts
+    - sensor.haus_verbrauch_ohne_heizung
+    - sensor.balkonkraftwerk_leistung
+    - sensor.balkonkraftwerk_heute
+    - sensor.homeserver_leistung
+    - sensor.steckdose_schreibtisch_leistung
+    - sensor.waschmaschine_status
+    - sensor.waschmaschine_leistung
+    # Klimaanlage
+    - sensor.klimaanlage_person1_leistung
+    - sensor.klimaanlage_person1_heute
+    - sensor.klimaanlage_person1_kosten_heute
+    # Wärmepumpe (nur lesen! Einstellen macht Person3 in der Hersteller-App)
+    - sensor.waermepumpe_messzange_leistung
+    - sensor.waermepumpe_waermeleistung
+    - sensor.waermepumpe_strom_tag
+    - sensor.waermepumpe_waerme_tag
+    - sensor.waermepumpe_kosten_heute
+    - sensor.waermepumpe_arbeitszahl_heute
+    - sensor.waermepumpe_arbeitszahl_gestern
+    - sensor.waermepumpe_saisonale_arbeitszahl
+    - sensor.waermepumpe_heizkoerper_vorlauftemperatur
+    - sensor.waermepumpe_fussbodenheizung_vorlauftemperatur
+    - sensor.waermepumpe_puffertemperatur
+    - sensor.waermepumpe_ww_speichertemperatur
+    # Sonstiges
+    - sensor.saugroboter_status
+    - sensor.drucker_status
+
+# Zusätzliche Namen, damit die KI (und Assist) die Geräte richtig findet. Vorhandene Aliase bleiben.
+aliase:
+  light.wohnzimmer: [Person1 Zimmer, Licht Person1]
+  light.wohnzimmerlampe: [Wohnzimmer, Wohnzimmerlampe]
+  climate.klimaanlage_person1: [Klima, Klimaanlage]
+  input_number.klima_person1_ziel_tag: [Klima Zieltemperatur]
+  vacuum.saugroboter: [Saugroboter, Staubsauger]
+  media_player.fernseher: [Fernseher]

@@ -1,0 +1,75 @@
+# Schnellantworten: häufige Fragen beantwortet HA selbst (sofort, auch wenn der KI-Rechner aus ist).
+# Antworten in ../../schnellantworten.yaml (intent_script). Gilt für jeden Assistenten; beim „KI-Assistent“
+# greift es über „lokal zuerst“, alles andere geht weiter an die KI. Nur Abfragen, nichts wird geschaltet.
+# Nach Änderungen: Entwicklerwerkzeuge → YAML → „Konversation“ neu laden (conversation.reload).
+language: de
+intents:
+  SchnellTemperatur:
+    data:
+      - sentences:
+          - "wie (warm|kalt) ist es [gerade|jetzt|im Moment] (im|in|in der|bei) {raum}"
+          - "wie (warm|kalt) ist (das|der|die) {raum}"
+          - "wie ist die Temperatur (im|in|in der|bei) {raum}"
+          - "wie viel Grad (sind es|hat es|hat|sind) [gerade|jetzt] (im|in|in der|bei) {raum}"
+          - "Temperatur (im|in|in der|bei) {raum}"
+  SchnellAussen:
+    data:
+      - sentences:
+          - "wie (warm|kalt) ist es [gerade|jetzt|im Moment] (draußen|außen|im Garten)"
+          - "wie ist die (Außentemperatur|Temperatur draußen)"
+          - "wie viel Grad (sind es|hat es|hat|sind) [gerade|jetzt] (draußen|außen)"
+          - "(Außentemperatur|Temperatur draußen)"
+  SchnellWarmwasser:
+    data:
+      - sentences:
+          - "wie (warm|heiß) ist das (Warmwasser|warme Wasser)"
+          - "wie warm ist der (Warmwasserspeicher|Speicher|Boiler)"
+          - "(ist|gibt es|haben wir) [noch] [genug] (warmes Wasser|Warmwasser) [da]"
+          - "Warmwasser Temperatur"
+  SchnellStromkosten:
+    data:
+      - sentences:
+          - "(was|wie viel) hat [uns] der Strom {tag} gekostet"
+          - "(was|wie viel) kostet [uns] der Strom {tag}"
+          - "(wie hoch sind|was sind) die Stromkosten {tag}"
+          - "Stromkosten {tag}"
+      - sentences:
+          - "(was|wie viel) hat [uns] der Strom gekostet"
+          - "(wie hoch sind|was sind) die Stromkosten"
+          - "Stromkosten"
+        slots:
+          tag: heute
+  SchnellStromJetzt:
+    data:
+      - sentences:
+          - "wie viel Strom (verbrauchen|brauchen|ziehen|nehmen) wir [gerade|jetzt|im Moment] [aus dem Netz]"
+          - "wie viel Strom wird [gerade|jetzt|im Moment] verbraucht"
+          - "wie hoch ist der Stromverbrauch [gerade|jetzt|im Moment]"
+          - "(Stromverbrauch|Verbrauch) (gerade|jetzt)"
+  SchnellWaermepumpe:
+    data:
+      - sentences:
+          - "wie (läuft|arbeitet) die Wärmepumpe [gerade|heute]"
+          - "wie geht es der Wärmepumpe"
+          - "wie (gut|effizient|sparsam) (läuft|arbeitet) die Wärmepumpe"
+          - "(was|wie|wie hoch) ist die Arbeitszahl [der Wärmepumpe] [heute]"
+          - "(läuft|arbeitet) die Wärmepumpe [gerade|jetzt]"
+          - "(Wärmepumpe|Arbeitszahl)"
+lists:
+  raum:
+    values:
+      - in: "(Wohnzimmer|Stube)"
+        out: wohnzimmer
+      - in: "(Bad|Badezimmer)"
+        out: bad
+      - in: "Schlafzimmer"
+        out: schlafzimmer
+      - in: "(Person1|Person1 Zimmer|Person1s Zimmer|Person1 Wohnzimmer)"
+        out: person1
+      - in: "(Person1 Bett|Person1s Bett|Bett)"
+        out: person1_bett
+  tag:
+    values:
+      - in: "(heute|bisher|heute bisher)"
+        out: heute
+      - "gestern"

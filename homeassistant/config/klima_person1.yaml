@@ -1,0 +1,380 @@
+# Klimaanlage in Person1s Zimmer automatisch heizen (Heizsaison).
+#
+# Idee: Geregelt wird nach dem Zigbee-Sensor im Zimmer (sensor.person1_wohnzimmer_temperatur), nicht nach
+# dem Fühler im Innengerät. Der sitzt oben in der warmen Luft und zeigt beim Heizen 2–5 °C zu viel
+# (z. B. Gerät 22,5 °C, Zimmer 17,8 °C). Deshalb stellt die Automatik den Sollwert am Gerät höher.
+#
+# HERUNTERREGELN STATT AUS/AN. Ein einfacher Zweipunktregler (bei Ziel −0,3 ein, bei Ziel +0,6 aus)
+# lässt die Anlage ständig neu starten (kurze Laufzeiten). Deshalb bleibt sie an und die Automatik
+# führt nur den Sollwert am Gerät nach, damit der Inverter selbst die Leistung zurücknimmt:
+#   Sollwert am Gerät = Ziel + Ausgleich + 1,5 × (Ziel − Zimmer)   (P-Anteil max. −2 … +3 K), 16–26 °C
+#   Der Ausgleich lernt langsam mit (I-Anteil): nahe am Ziel je 5 min 0,08 × Abweichung.
+#   Sollwert wird höchstens alle 10 min geändert und erst, wenn er sich um ≥ 0,7 K verschieben will.
+# Aus geht sie nur noch, wenn das Zimmer 20 min über Ziel + "Ausschalten ab" (Start 1,5 K) liegt
+# (Sonne, PC) oder beim Wechsel in Nacht/Unterwegs, wenn es dann schon so warm ist. Ein bei Ziel −0,3.
+#
+# Drei Ziele: Tag (Person1 zuhause), Nacht (Schlafenszeit), Unterwegs (Person1 20 min weg).
+# Nacht auch, solange "Person1 schläft" an ist (Kurzbefehl "Schlafen gehen", schlafen.yaml); Tag auch nachts,
+# solange "Person1 wach" an ist (Kurzbefehl "Aufstehen"); beide enden zur nächsten festen Uhrzeit.
+# Reihenfolge: unterwegs > schläft > wach > Uhrzeit.
+# Wird die Klimaanlage von Hand bedient (App, Fernbedienung, Display, Handy-Hinweis), pausiert die
+# Automatik: tagsüber 3 Stunden, im Nachtmodus bis morgens ("Tag ab").
+# Ein Moduswechsel hebt die Pause auf, das Neuladen der Konfiguration (Sensor kurz "unavailable") nicht.
+# Beim Wechsel in die Nacht wird der Lüfter leise gestellt, sonst auf auto (auch direkt vor dem Ausschalten,
+# weil das Gerät die letzte Stufe beim nächsten Einschalten wieder benutzt).
+# Kühlen/Entfeuchten (Sommer) fasst die Automatik nie an.
+
+input_boolean:
+  klima_person1_automatik:
+    name: Klimaanlage Person1 – Automatik
+    icon: mdi:thermostat-auto
+
+input_number:
+  klima_person1_ziel_tag:
+    name: Klima Person1 – Ziel Tag
+    icon: mdi:sofa
+    min: 17
+    max: 24
+    step: 0.5
+    unit_of_measurement: "°C"
+  klima_person1_ziel_nacht:
+    name: Klima Person1 – Ziel Nacht
+    icon: mdi:bed
+    min: 14
+    max: 21
+    step: 0.5
+    unit_of_measurement: "°C"
+  klima_person1_ziel_weg:
+    name: Klima Person1 – Ziel unterwegs
+    icon: mdi:home-export-outline
+    min: 12
+    max: 20
+    step: 0.5
+    unit_of_measurement: "°C"
+  # Wird von der Automatik langsam nachgeführt (I-Anteil); von Hand setzen = Startwert
+  klima_person1_ausgleich:
+    name: Klima Person1 – Ausgleich Gerätefühler
+    icon: mdi:thermometer-plus
+    min: -2
+    max: 6
+    step: 0.01
+    mode: box
+    unit_of_measurement: "K"
+  klima_person1_aus_abstand:
+    name: Klima Person1 – Ausschalten ab Ziel +
+    icon: mdi:thermometer-off
+    min: 0.5
+    max: 3
+    step: 0.5
+    unit_of_measurement: "K"
+
+input_datetime:
+  klima_person1_nacht_ab:
+    name: Klima Person1 – Nacht ab
+    has_date: false
+    has_time: true
+  klima_person1_tag_ab:
+    name: Klima Person1 – Tag ab (Aufstehen)
+    has_date: false
+    has_time: true
+  klima_person1_pause_bis:
+    name: Klima Person1 – Automatik pausiert bis
+    has_date: true
+    has_time: true
+  klima_person1_befehl_zeit:
+    name: Klima Person1 – letzter Befehl
+    has_date: true
+    has_time: true
+
+input_text:
+  klima_person1_befehl:
+    name: Klima Person1 – letzter Befehl (Modus;Soll)
+    max: 30
+
+template:
+  - binary_sensor:
+      # Person1 ist weg, wenn das Handy 20 min nicht im WLAN ist (Router, device_tracker.handy_person1)
+      # oder die Person nicht zuhause ist. Kurze WLAN-Aussetzer (3–4 min) fängt die Verzögerung ab.
+      - name: Person1 unterwegs
+        unique_id: person1_unterwegs
+        icon: mdi:walk
+        delay_on: "00:20:00"
+        state: >-
+          {{ not is_state('person.person1', 'home')
+             or is_state('device_tracker.handy_person1', 'not_home') }}
+      # 20 min deutlich zu warm (trotz heruntergeregeltem Sollwert) → erst dann geht die Anlage aus
+      - name: Klima Person1 zu warm
+        unique_id: klima_person1_zu_warm
+        icon: mdi:thermometer-high
+        delay_on: "00:20:00"
+        state: >-
+          {%- set t = states('sensor.person1_wohnzimmer_temperatur') -%}
+          {{ is_number(t) and t | float >= state_attr('sensor.klima_person1_modus', 'ziel') | float(20)
+                                           + states('input_number.klima_person1_aus_abstand') | float(1.5) }}
+  - sensor:
+      - name: Klima Person1 Modus
+        unique_id: klima_person1_modus
+        icon: mdi:home-thermometer
+        state: >-
+          {%- set ab = states('input_datetime.klima_person1_nacht_ab') -%}
+          {%- set bis = states('input_datetime.klima_person1_tag_ab') -%}
+          {%- set jetzt = now().strftime('%H:%M:%S') -%}
+          {%- set nacht = (jetzt >= ab or jetzt < bis) if ab > bis else (ab <= jetzt < bis) -%}
+          {%- if is_state('binary_sensor.person1_unterwegs', 'on') -%} unterwegs
+          {%- elif is_state('input_boolean.person1_schlaeft', 'on') -%} nacht
+          {%- elif is_state('input_boolean.person1_wach', 'on') -%} tag
+          {%- elif nacht -%} nacht
+          {%- else -%} tag
+          {%- endif -%}
+        attributes:
+          ziel: >-
+            {{ states('input_number.klima_person1_ziel_' ~ {'tag': 'tag', 'nacht': 'nacht', 'unterwegs': 'weg'}.get(this.state, 'tag')) | float(20) }}
+      # Was die Automatik gerade macht (für das Dashboard)
+      - name: Klima Person1 Regelung
+        unique_id: klima_person1_regelung
+        icon: mdi:tune-vertical
+        state: >-
+          {%- set c = 'climate.klimaanlage_person1' -%}
+          {%- set pause = state_attr('input_datetime.klima_person1_pause_bis', 'timestamp') | float(0) -%}
+          {%- if is_state('input_boolean.klima_person1_automatik', 'off') -%} Automatik aus
+          {%- elif states(c) not in ['off', 'heat'] -%} {{ states(c) }} – Automatik hält sich raus
+          {%- elif now().timestamp() < pause -%} Pause bis {{ pause | timestamp_custom('%H:%M') }}
+          {%- elif is_state(c, 'heat') -%} heizt, Gerät auf {{ state_attr(c, 'temperature') | int(0) }} °C
+          {%- else -%} aus, wartet auf Ziel −0,3 °C
+          {%- endif -%}
+        attributes:
+          abweichung: >-
+            {%- set t = states('sensor.person1_wohnzimmer_temperatur') -%}
+            {{ ((t | float - state_attr('sensor.klima_person1_modus', 'ziel') | float(20)) | round(1)) if is_number(t) else none }}
+      # Für die Messdaten (InfluxDB speichert nur Zahlen dauerhaft): Betriebsart als Zahl und Sollwert.
+      # Betrieb: 1 = heizen, −1 = kühlen, 0 = aus oder anderer Modus (Modus steht im Attribut).
+      - name: Klimaanlage Person1 Betrieb
+        unique_id: klimaanlage_person1_betrieb
+        icon: mdi:hvac
+        state_class: measurement
+        state: >-
+          {{ {'heat': 1, 'cool': -1}.get(states('climate.klimaanlage_person1'), 0) }}
+        availability: "{{ states('climate.klimaanlage_person1') not in ['unavailable', 'unknown'] }}"
+        attributes:
+          modus: "{{ states('climate.klimaanlage_person1') }}"
+      # Sollwert am Gerät, nur solange es läuft (sonst leer, damit keine Linie bei „aus“ erscheint)
+      - name: Klimaanlage Person1 Solltemperatur
+        unique_id: klimaanlage_person1_solltemperatur
+        icon: mdi:thermometer-auto
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('climate.klimaanlage_person1', 'temperature') }}"
+        availability: >-
+          {{ states('climate.klimaanlage_person1') not in ['off', 'unavailable', 'unknown']
+             and is_number(state_attr('climate.klimaanlage_person1', 'temperature')) }}
+
+automation:
+  - id: klima_person1_regeln
+    alias: Klima Person1 – Automatik regeln
+    description: >-
+      Alle 5 Minuten (und bei Moduswechsel): Klimaanlage nach dem Zimmersensor regeln. Läuft sie, wird nur
+      der Sollwert am Gerät nachgeführt (herunterregeln statt ausschalten). Aus erst, wenn es 20 min deutlich
+      zu warm ist oder beim Wechsel in Nacht/Unterwegs schon zu warm ist.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: time_pattern
+        minutes: "/5"
+      - trigger: state
+        entity_id: binary_sensor.klima_person1_zu_warm
+        to: "on"
+      - trigger: state
+        entity_id:
+          - sensor.klima_person1_modus
+          - input_number.klima_person1_ziel_tag
+          - input_number.klima_person1_ziel_nacht
+          - input_number.klima_person1_ziel_weg
+        # nur echte Wechsel; Neuladen/Neustart (unavailable -> nacht) würde sonst die Pause aufheben
+        not_from: ["unavailable", "unknown"]
+        not_to: ["unavailable", "unknown"]
+        id: wechsel
+      - trigger: state
+        entity_id: input_boolean.klima_person1_automatik
+        to: "on"
+        id: wechsel
+    conditions:
+      - condition: state
+        entity_id: input_boolean.klima_person1_automatik
+        state: "on"
+      - condition: state
+        entity_id: climate.klimaanlage_person1
+        state: ["off", "heat"]
+      - "{{ is_number(states('sensor.person1_wohnzimmer_temperatur')) }}"
+      # Pause nach Handbedienung – ein Moduswechsel (z. B. Person1 geht, Nacht beginnt) hebt sie auf
+      - "{{ trigger.id == 'wechsel' or now().timestamp() >= state_attr('input_datetime.klima_person1_pause_bis', 'timestamp') | float(0) }}"
+    variables:
+      modus: "{{ states('sensor.klima_person1_modus') }}"
+      t: "{{ states('sensor.person1_wohnzimmer_temperatur') | float }}"
+      # Ziel direkt aus dem Modus (das Attribut "ziel" hängt beim Moduswechsel eine Aktualisierung hinterher)
+      ziel: >-
+        {{ states('input_number.klima_person1_ziel_' ~ {'tag': 'tag', 'nacht': 'nacht', 'unterwegs': 'weg'}.get(modus, 'tag')) | float(20) }}
+      an: "{{ is_state('climate.klimaanlage_person1', 'heat') }}"
+      soll_ist: "{{ state_attr('climate.klimaanlage_person1', 'temperature') | int(0) }}"
+      aus_ab: "{{ ziel + states('input_number.klima_person1_aus_abstand') | float(1.5) }}"
+      fehler: "{{ ziel - t }}"
+      ausgleich: "{{ states('input_number.klima_person1_ausgleich') | float(2) }}"
+      # Sollwert am Gerät: Ziel + gelernter Ausgleich + P-Anteil (1,5 K je Grad Abweichung, −2 … +3 K)
+      soll_roh: "{{ ziel + ausgleich + ([[1.5 * fehler, -2] | max, 3] | min) }}"
+      soll: "{{ [[soll_roh | round(0) | int, 16] | max, 26] | min }}"
+      seit_befehl: "{{ now().timestamp() - state_attr('input_datetime.klima_person1_befehl_zeit', 'timestamp') | float(0) }}"
+      einschalten: "{{ not an and t <= ziel - 0.3 }}"
+      ausschalten: >-
+        {{ an and (is_state('binary_sensor.klima_person1_zu_warm', 'on')
+                   or (trigger.id == 'wechsel' and t >= aus_ab)) }}
+      # Erst nachstellen, wenn der neue Wert ≥ 0,7 K vom jetzigen weg will (kein Hin und Her 22/23)
+      # und der letzte Befehl ≥ 10 min her ist – bei Ziel-/Moduswechsel sofort.
+      nachstellen: >-
+        {{ an and not ausschalten and soll != soll_ist and (soll_roh - soll_ist) | abs >= 0.7
+           and (seit_befehl >= 600 or trigger.id == 'wechsel') }}
+      # I-Anteil: nur wenn sie läuft, nahe am Ziel (|Abweichung| < 1 K) und nicht schon am Anschlag
+      lernen: >-
+        {{ an and not ausschalten and fehler | abs < 1 and trigger.id != 'wechsel'
+           and not (soll >= 26 and fehler > 0) and not (soll <= 16 and fehler < 0) }}
+      ausgleich_neu: "{{ ([[ausgleich + 0.08 * fehler, -2] | max, 6] | min) | round(2) }}"
+    actions:
+      - if: "{{ trigger.id == 'wechsel' }}"
+        then:
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.klima_person1_pause_bis
+            data:
+              timestamp: "{{ now().timestamp() | int }}"
+      # Automatik wird eingeschaltet: jetzigen Zustand als "eigenen" übernehmen (sonst hält die
+      # Handbedienungs-Erkennung einen alten Befehl für Handbetrieb) und Lüfter auf auto/leise
+      - if: "{{ trigger.entity_id | default('') == 'input_boolean.klima_person1_automatik' }}"
+        then:
+          - action: input_text.set_value
+            target:
+              entity_id: input_text.klima_person1_befehl
+            data:
+              value: "{{ 'heat;' ~ soll_ist if an else 'off' }}"
+          - action: input_datetime.set_datetime
+            target:
+              entity_id: input_datetime.klima_person1_befehl_zeit
+            data:
+              timestamp: "{{ now().timestamp() | int }}"
+          - if: "{{ an }}"
+            then:
+              - action: climate.set_fan_mode
+                target:
+                  entity_id: climate.klimaanlage_person1
+                data:
+                  fan_mode: "{{ 'quiet' if modus == 'nacht' else 'auto' }}"
+      # Moduswechsel, während sie läuft: Lüfter passend stellen (nachts leise), auch wenn sie gleich ausgeht
+      - if: >-
+          {{ an and trigger.entity_id | default('') == 'sensor.klima_person1_modus'
+             and state_attr('climate.klimaanlage_person1', 'fan_mode') != ('quiet' if modus == 'nacht' else 'auto') }}
+        then:
+          - action: climate.set_fan_mode
+            continue_on_error: true
+            target:
+              entity_id: climate.klimaanlage_person1
+            data:
+              fan_mode: "{{ 'quiet' if modus == 'nacht' else 'auto' }}"
+          - delay: 3
+      - if: "{{ lernen and ausgleich_neu != ausgleich }}"
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.klima_person1_ausgleich
+            data:
+              value: "{{ ausgleich_neu }}"
+      - choose:
+          - conditions: "{{ einschalten }}"
+            sequence:
+              - &merken
+                action: input_text.set_value
+                target:
+                  entity_id: input_text.klima_person1_befehl
+                data:
+                  value: "{{ 'off' if ausschalten else 'heat;' ~ soll }}"
+              - &zeit
+                action: input_datetime.set_datetime
+                target:
+                  entity_id: input_datetime.klima_person1_befehl_zeit
+                data:
+                  timestamp: "{{ now().timestamp() | int }}"
+              - action: climate.set_hvac_mode
+                target:
+                  entity_id: climate.klimaanlage_person1
+                data:
+                  hvac_mode: heat
+              - delay: 5
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.klimaanlage_person1
+                data:
+                  temperature: "{{ soll }}"
+              - delay: 3
+              # Lüfter "auto", damit das Gerät auch den Lüfter herunterregeln kann; nachts leise
+              - action: climate.set_fan_mode
+                target:
+                  entity_id: climate.klimaanlage_person1
+                data:
+                  fan_mode: "{{ 'quiet' if modus == 'nacht' else 'auto' }}"
+          - conditions: "{{ ausschalten }}"
+            sequence:
+              - *merken
+              - *zeit
+              - action: climate.turn_off
+                target:
+                  entity_id: climate.klimaanlage_person1
+          - conditions: "{{ nachstellen }}"
+            sequence:
+              - *merken
+              - *zeit
+              - action: climate.set_temperature
+                target:
+                  entity_id: climate.klimaanlage_person1
+                data:
+                  temperature: "{{ soll }}"
+
+  - id: klima_person1_handbedienung
+    alias: Klima Person1 – Handbedienung erkennen (Automatik pausiert)
+    description: >-
+      Weicht die Klimaanlage von dem ab, was die Automatik zuletzt eingestellt hat (App, Fernbedienung,
+      Display, Handy-Hinweis), pausiert die Automatik: tagsüber 3 Stunden, im Nachtmodus bis morgens ("Tag ab").
+    mode: single
+    triggers:
+      - trigger: state
+        entity_id: climate.klimaanlage_person1
+        not_from: ["unavailable", "unknown"]
+        not_to: ["unavailable", "unknown"]
+      - trigger: state
+        entity_id: climate.klimaanlage_person1
+        attribute: temperature
+    conditions:
+      - condition: state
+        entity_id: input_boolean.klima_person1_automatik
+        state: "on"
+      # Rückmeldungen auf eigene Befehle abwarten
+      - "{{ now().timestamp() - state_attr('input_datetime.klima_person1_befehl_zeit', 'timestamp') | float(0) > 180 }}"
+      - >-
+        {%- set c = 'climate.klimaanlage_person1' -%}
+        {%- set ist = 'off' if is_state(c, 'off') else states(c) ~ ';' ~ (state_attr(c, 'temperature') | int(0)) -%}
+        {{ ist != states('input_text.klima_person1_befehl') }}
+    actions:
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.klima_person1_pause_bis
+        data:
+          timestamp: >-
+            {%- set morgens = today_at(states('input_datetime.klima_person1_tag_ab')) -%}
+            {%- if is_state('sensor.klima_person1_modus', 'nacht') -%}
+              {{ (morgens if morgens > now() else morgens + timedelta(days=1)).timestamp() | int }}
+            {%- else -%}
+              {{ (now() + timedelta(hours=3)).timestamp() | int }}
+            {%- endif -%}
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.klima_person1_befehl
+        data:
+          value: >-
+            {%- set c = 'climate.klimaanlage_person1' -%}
+            {{ 'off' if is_state(c, 'off') else states(c) ~ ';' ~ (state_attr(c, 'temperature') | int(0)) }}
