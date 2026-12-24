@@ -1,0 +1,132 @@
+{# Hinweise für Display und Dashboards: erzeugen, wegdrücken.
+   alle()   = "Text|Text|…", wichtigste zuerst
+   offen()  = alle() ohne die weggedrückten (Liste in sensor.hinweise_weggedrueckt, siehe hinweise.yaml)
+   Weggedrückt bleibt ein Hinweis, bis sein Anlass vorbei ist. Danach meldet er sich beim nächsten Mal wieder. #}
+
+{# Woran ein Hinweis wiedererkannt wird. Zahlen, die sich laufend ändern, zählen nicht mit.
+   Ein neuer Anlass (Fenster wieder offen, neue Wäsche, höhere Warnstufe, Platte noch voller) ist ein neuer Hinweis.
+   '' = lässt sich nicht wegdrücken (Rauchalarm). #}
+{% macro schluessel(t) -%}
+{%- if t.startswith('RAUCHALARM') -%}
+{%- elif t.startswith('Bad-Fenster') -%}Bad-Fenster {{ t.split('seit')[-1] | trim }}
+{%- elif t.startswith('Wäsche') or t == states('sensor.saugroboter_fertig_hinweis') -%}{{ t }}
+{%- elif t.startswith('Warnung') -%}{{ t }} Stufe {{ warnstufe() }}
+{%- elif t.startswith('Server-Festplatte') -%}Server-Festplatte ab {{ (t | regex_findall('\d+') | first | default(0) | int) // 5 * 5 }}
+{%- else -%}{{ t | regex_replace(' ?\(seit [^)]*\)', '') | regex_replace('\d+([.,]\d+)?', '#') }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Höchste Stufe der aktuellen DWD-Warnungen (0 = keine) #}
+{% macro warnstufe() -%}
+{%- set e = 'sensor.wetterwarnung_aktuell' -%}
+{%- set n = namespace(s=0) -%}
+{%- for i in range(1, (state_attr(e, 'warning_count') | int(0)) + 1) -%}
+  {%- set n.s = [n.s, state_attr(e, 'warning_' ~ i ~ '_level') | int(1)] | max -%}
+{%- endfor -%}
+{{ n.s }}
+{%- endmacro %}
+
+{% macro alle() -%}
+{%- set h = [] -%}
+{%- from 'rauchmelder.jinja' import ausgeloest, probleme -%}
+{%- set r = ausgeloest() -%}
+{%- if r %}{% set h = h + ['RAUCHALARM: ' ~ r] %}{% endif -%}
+{%- set p = probleme() -%}
+{%- if p %}{% set h = h + p.split('|') %}{% endif -%}
+{%- if is_state('input_boolean.bad_fenster_warnung', 'on') -%}
+  {%- set bt = states('sensor.bad_temperatur') | float(none) -%}
+  {%- set seit = as_local(states.input_boolean.bad_fenster_warnung.last_changed).strftime('%H:%M') -%}
+  {%- set h = h + ['Bad-Fenster offen? ' ~ (('%.1f' | format(bt) | replace('.', ',') ~ ' °C, ') if bt is not none else '') ~ 'seit ' ~ seit ~ ' Uhr'] -%}
+{%- endif -%}
+{%- from 'sensoren.jinja' import probleme as funk -%}
+{%- set fp = funk() -%}
+{%- if fp %}{% set h = h + fp.split('|') %}{% endif -%}
+{%- from 'saugroboter.jinja' import probleme as sauger -%}
+{%- set sp = sauger() -%}
+{%- if sp %}{% set h = h + sp.split('|') %}{% endif -%}
+{%- if not is_state('binary_sensor.router_verbindung', 'on') %}{% set h = h + ['Internet gestört'] %}{% endif -%}
+{#- alle Warnungen in einem Hinweis: "Warnung: Frost, Glätte" -#}
+{%- set wn = namespace(n=[]) -%}
+{%- for i in range(1, (state_attr('sensor.wetterwarnung_aktuell', 'warning_count') | int(0)) + 1) -%}
+  {%- set name = (state_attr('sensor.wetterwarnung_aktuell', 'warning_' ~ i ~ '_name') or 'Warnung') | capitalize -%}
+  {%- if name not in wn.n %}{% set wn.n = wn.n + [name] %}{% endif -%}
+{%- endfor -%}
+{%- if wn.n %}{% set h = h + ['Warnung: ' ~ wn.n | join(', ')] %}{% endif -%}
+{%- if is_state('sensor.waschmaschine_status', 'fertig') -%}
+  {%- set seit = state_attr('sensor.waschmaschine_status', 'seit') -%}
+  {%- set h = h + ['Wäsche ist fertig' ~ (' (seit ' ~ as_datetime(seit).astimezone(now().tzinfo).strftime('%H:%M') ~ ' Uhr)' if seit else '')] -%}
+{%- endif -%}
+{%- set sf = states('sensor.saugroboter_fertig_hinweis') -%}
+{%- if sf not in ['', 'unknown', 'unavailable'] %}{% set h = h + [sf] %}{% endif -%}
+{#- namespace: in einer Schleife gesetzte Variablen gehen sonst verloren -#}
+{%- set nt = namespace(t=[]) -%}
+{%- for f, name in [['cyan', 'Cyan'], ['magenta', 'Magenta'], ['gelb', 'Gelb'], ['schwarz', 'Schwarz']] -%}
+  {%- set v = states('sensor.drucker_toner_' ~ f) | int(-1) -%}
+  {%- if 0 <= v <= 15 %}{% set nt.t = nt.t + ['Toner ' ~ name ~ ' fast leer (' ~ v ~ ' %)'] %}{% endif -%}
+{%- endfor -%}
+{%- set h = h + nt.t -%}
+{%- if states('sensor.server_ram_auslastung') | float(0) >= 92 %}{% set h = h + ['Server-RAM ' ~ (states('sensor.server_ram_auslastung') | float | round(0) | int) ~ ' %'] %}{% endif -%}
+{%- if states('sensor.server_festplatte_auslastung') | float(0) >= 85 %}{% set h = h + ['Server-Festplatte ' ~ (states('sensor.server_festplatte_auslastung') | float | round(0) | int) ~ ' % voll'] %}{% endif -%}
+{%- if states('sensor.server_akku') | float(100) < 20 %}{% set h = h + ['Server-Akku ' ~ (states('sensor.server_akku') | float | round(0) | int) ~ ' % – Netzteil?'] %}{% endif -%}
+{%- if is_state('input_boolean.urlaubsmodus', 'on') %}{% set h = h + ['Urlaubsmodus ist an'] %}{% endif -%}
+{%- if is_state('switch.router_wlan_gast', 'on') %}{% set h = h + ['Gast-WLAN ist an'] %}{% endif -%}
+{%- if is_state('update.router_firmware', 'on') %}{% set h = h + ['Router-Update verfügbar'] %}{% endif -%}
+{{ h | join('|') }}
+{%- endmacro %}
+
+{% macro offen() -%}
+{%- set weg = state_attr('sensor.hinweise_weggedrueckt', 'liste') or {} -%}
+{%- set n = namespace(t=[]) -%}
+{%- for t in alle().split('|') if t and schluessel(t) not in weg -%}
+  {%- set n.t = n.t + [t] -%}
+{%- endfor -%}
+{{ n.t | join('|') }}
+{%- endmacro %}
+
+{# '1', wenn die aktuelle Wetterwarnung weggedrückt ist #}
+{% macro warnung_weg() -%}
+{%- set weg = state_attr('sensor.hinweise_weggedrueckt', 'liste') or {} -%}
+{%- for t in alle().split('|') if t.startswith('Warnung') and schluessel(t) in weg -%}1{%- endfor -%}
+{%- endmacro %}
+
+{# Neue Liste der weggedrückten Hinweise als {Schlüssel: zuletzt gesehen}. was: weg / zurueck / takt.
+   Verschwindet ein Anlass, bleibt er noch 30 min gemerkt: So kommt nichts wieder, nur weil ein Sensor kurz ausfällt
+   oder Home Assistant neu startet. #}
+{% macro liste_neu(alt, was, neu) -%}
+{%- set jetzt = as_timestamp(now()) | int -%}
+{%- if was == 'zurueck' -%}{}
+{%- elif was == 'weg' -%}{{ dict(alt, **dict.fromkeys(neu, jetzt)) }}
+{%- else -%}
+  {%- set da = namespace(k=[]) -%}
+  {%- for t in alle().split('|') if t %}{% set da.k = da.k + [schluessel(t)] %}{% endfor -%}
+  {%- set n = namespace(d={}) -%}
+  {%- for k, z in alt.items() -%}
+    {%- if k in da.k %}{% set n.d = dict(n.d, **{k: jetzt}) %}
+    {%- elif jetzt - z < 1800 %}{% set n.d = dict(n.d, **{k: z}) %}{% endif -%}
+  {%- endfor -%}
+  {{ n.d }}
+{%- endif -%}
+{%- endmacro %}
+
+{# Überschrift und Rest eines Hinweises für die Dashboards; Symbol dazu #}
+{% macro titel(t) -%}
+{%- if 'melden sich nicht' in t -%}{{ t.split(': ')[0] }}
+{%- elif ' meldet sich nicht' in t -%}{{ t.split(' meldet sich nicht')[0] }}
+{%- elif t.startswith('Server-') -%}{{ t.split(' ')[0] }}
+{%- elif t.startswith('Saugroboter: ') -%}Saugroboter
+{%- else -%}{{ t.split(' (')[0].split('?')[0] }}
+{%- endif -%}
+{%- endmacro %}
+{% macro rest(t) -%}
+{%- set r = t[(titel(t) | length):] | regex_replace('^[?: (]+', '') -%}
+{%- set r = r[:-1] if r.endswith(')') and ('(' not in r or r.startswith('meldet')) else r -%}
+{{ r | replace('meldet sich nicht (', 'meldet sich nicht · ') }}
+{%- endmacro %}
+{% macro symbol(t) -%}
+{%- for wort, s in [['RAUCH', 'smoke-detector-variant-alert'], ['Rauchmelder', 'smoke-detector-variant'], ['Bad-Fenster', 'window-open-variant'],
+                    ['nicht', 'wifi-alert'], ['Warnung', 'weather-lightning'], ['Wäsche', 'washing-machine'], ['augroboter', 'robot-vacuum'],
+                    ['Toner', 'printer'], ['Server', 'server'], ['Urlaub', 'palm-tree'], ['WLAN', 'wifi'], ['Internet', 'web-off'], ['', 'bell']]
+      if wort in t -%}
+  {%- if loop.first %}mdi:{{ s }}{% endif -%}
+{%- endfor -%}
+{%- endmacro %}

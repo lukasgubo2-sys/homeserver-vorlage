@@ -106,6 +106,10 @@ eintragen oder eine passende Integration nehmen.
    erlauben, dass das Gerät Aktionen ausführen darf.
 6. Ab jetzt per WLAN: `esphome/designs/design.py wechseln farbig`.
 
+Statt `farbig` geht jedes der sieben Designs: `klassisch`, `nachtblau`, `farbig`, `hell`, `himmel`, `querschnitt`, `plakat`.
+„Querschnitt“ zeigt ein Beispielhaus. Die eigenen Räume trägst du in der Tabelle `RAEUME` oben in
+[generator.py](../esphome/designs/6-querschnitt/generator.py) ein.
+
 Designs wechseln und eigene anlegen: [esphome/designs/README.md](../esphome/designs/README.md).
 
 Bekannte Fallen:

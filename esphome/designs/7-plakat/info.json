@@ -1,0 +1,19 @@
+{
+  "titel": "Plakat",
+  "stand": "7. Design",
+  "text": "Komplett neu gedacht: jede Seite ein Plakat in einer Farbe, riesige Schrift, Wörter statt Symbole. Mit 24-Stunden-Tagesuhr, Küchen-Timer, Zettel zum Draufkritzeln, Vier gewinnt und einem Haus, das in ganzen Sätzen erzählt.",
+  "taste": [
+    548,
+    88,
+    244,
+    64
+  ],
+  "farben": {
+    "fenster": "0x5A2BDB",
+    "taste": "0x7A52E8",
+    "text": "0xF4ECDD",
+    "blass": "0xD9CCF7",
+    "akzent": "0xFFC800",
+    "auf_akzent": "0x141414"
+  }
+}

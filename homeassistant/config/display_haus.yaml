@@ -31,7 +31,7 @@ template:
             {%- endfor -%}
           # Waschmaschine: "Schalter;Watt;Status" (Status aus sensor.waschmaschine_status: aus/bereit/läuft/fertig)
           steckdose: "{{ states('switch.waschmaschine') }};{{ states('sensor.waschmaschine_leistung') | float(0) | round(0) | int }};{{ states('sensor.waschmaschine_status') }}"
-          # DWD-Warnung gebündelt: "Frost, Glätte|Stufe" (höchste Stufe 1 gelb ... 4 violett), leer = keine
+          # DWD-Warnung gebündelt (leer, wenn weggedrückt): "Frost, Glätte|Stufe" (höchste Stufe 1 gelb ... 4 violett), leer = keine
           warnung: >-
             {%- set e = 'sensor.wetterwarnung_aktuell' -%}
             {%- set ns = namespace(namen=[], stufe=0) -%}
@@ -40,7 +40,8 @@ template:
               {%- if name not in ns.namen %}{% set ns.namen = ns.namen + [name] %}{% endif -%}
               {%- set ns.stufe = [ns.stufe, state_attr(e, 'warning_' ~ i ~ '_level') | int(1)] | max -%}
             {%- endfor -%}
-            {%- if ns.namen %}{{ ns.namen | join(', ') }}|{{ ns.stufe }}{% endif -%}
+            {%- from 'hinweise.jinja' import warnung_weg -%}
+            {%- if ns.namen and not warnung_weg() %}{{ ns.namen | join(', ') }}|{{ ns.stufe }}{% endif -%}
           # Alle DWD-Warnungen gebündelt in EINER Zeile für die Display-Seite "hinweise":
           # "Stufe;Frost, Glätte;Zeitraum;Beschreibungen" (höchste Stufe, frühester Beginn – spätestes Ende).
           # Haben die Warnungen unterschiedliche Zeiten, steht die Zeit vor der jeweiligen Beschreibung.
@@ -66,7 +67,8 @@ template:
               {%- set text = (state_attr(e, a ~ 'description') or '') | replace('|', '/') | replace(';', ',') | replace('\n', ' ') | trim -%}
               {%- set ns.texte = ns.texte + [[name ~ ' ' ~ z, text]] -%}
             {%- endfor -%}
-            {%- if ns.namen -%}
+            {%- from 'hinweise.jinja' import warnung_weg -%}
+            {%- if ns.namen and not warnung_weg() -%}
               {%- set einzeln = ns.zeiten | length > 1 -%}
               {%- set tn = namespace(t=[]) -%}
               {%- for vorn, text in ns.texte -%}
@@ -75,50 +77,6 @@ template:
               {%- endfor -%}
               {{- ns.stufe }};{{ ns.namen | join(', ') }};{{ zeit(ns.von, ns.bis) }};{{ tn.t | join(' ') -}}
             {%- endif -%}
-          # Hinweise für die Startseite, wichtigste zuerst
+          # Hinweise für die Startseite, wichtigste zuerst, ohne die weggedrückten (Texte: custom_templates/hinweise.jinja)
           hinweise: >-
-            {%- set h = [] -%}
-            {%- from 'rauchmelder.jinja' import ausgeloest, probleme -%}
-            {%- set r = ausgeloest() -%}
-            {%- if r %}{% set h = h + ['RAUCHALARM: ' ~ r] %}{% endif -%}
-            {%- set p = probleme() -%}
-            {%- if p %}{% set h = h + p.split('|') %}{% endif -%}
-            {%- if is_state('input_boolean.bad_fenster_warnung', 'on') -%}
-              {%- set bt = states('sensor.bad_temperatur') | float(none) -%}
-              {%- set seit = as_local(states.input_boolean.bad_fenster_warnung.last_changed).strftime('%H:%M') -%}
-              {%- set h = h + ['Bad-Fenster offen? ' ~ (('%.1f' | format(bt) | replace('.', ',') ~ ' °C, ') if bt is not none else '') ~ 'seit ' ~ seit ~ ' Uhr'] -%}
-            {%- endif -%}
-            {%- from 'sensoren.jinja' import probleme as funk -%}
-            {%- set fp = funk() -%}
-            {%- if fp %}{% set h = h + fp.split('|') %}{% endif -%}
-            {%- from 'saugroboter.jinja' import probleme as sauger -%}
-            {%- set sp = sauger() -%}
-            {%- if sp %}{% set h = h + sp.split('|') %}{% endif -%}
-            {%- if not is_state('binary_sensor.router_verbindung', 'on') %}{% set h = h + ['Internet gestört'] %}{% endif -%}
-            {#- alle Warnungen in einem Hinweis: "Warnung: Frost, Glätte" -#}
-            {%- set wn = namespace(n=[]) -%}
-            {%- for i in range(1, (state_attr('sensor.wetterwarnung_aktuell', 'warning_count') | int(0)) + 1) -%}
-              {%- set name = (state_attr('sensor.wetterwarnung_aktuell', 'warning_' ~ i ~ '_name') or 'Warnung') | capitalize -%}
-              {%- if name not in wn.n %}{% set wn.n = wn.n + [name] %}{% endif -%}
-            {%- endfor -%}
-            {%- if wn.n %}{% set h = h + ['Warnung: ' ~ wn.n | join(', ')] %}{% endif -%}
-            {%- if is_state('sensor.waschmaschine_status', 'fertig') -%}
-              {%- set seit = state_attr('sensor.waschmaschine_status', 'seit') -%}
-              {%- set h = h + ['Wäsche ist fertig' ~ (' (seit ' ~ as_datetime(seit).astimezone(now().tzinfo).strftime('%H:%M') ~ ' Uhr)' if seit else '')] -%}
-            {%- endif -%}
-            {%- set sf = states('sensor.saugroboter_fertig_hinweis') -%}
-            {%- if sf not in ['', 'unknown', 'unavailable'] %}{% set h = h + [sf] %}{% endif -%}
-            {#- namespace: in einer Schleife gesetzte Variablen gehen sonst verloren -#}
-            {%- set nt = namespace(t=[]) -%}
-            {%- for f, name in [['cyan', 'Cyan'], ['magenta', 'Magenta'], ['gelb', 'Gelb'], ['schwarz', 'Schwarz']] -%}
-              {%- set v = states('sensor.drucker_toner_' ~ f) | int(-1) -%}
-              {%- if 0 <= v <= 15 %}{% set nt.t = nt.t + ['Toner ' ~ name ~ ' fast leer (' ~ v ~ ' %)'] %}{% endif -%}
-            {%- endfor -%}
-            {%- set h = h + nt.t -%}
-            {%- if states('sensor.server_ram_auslastung') | float(0) >= 92 %}{% set h = h + ['Server-RAM ' ~ (states('sensor.server_ram_auslastung') | float | round(0) | int) ~ ' %'] %}{% endif -%}
-            {%- if states('sensor.server_festplatte_auslastung') | float(0) >= 85 %}{% set h = h + ['Server-Festplatte ' ~ (states('sensor.server_festplatte_auslastung') | float | round(0) | int) ~ ' % voll'] %}{% endif -%}
-            {%- if states('sensor.server_akku') | float(100) < 20 %}{% set h = h + ['Server-Akku ' ~ (states('sensor.server_akku') | float | round(0) | int) ~ ' % – Netzteil?'] %}{% endif -%}
-            {%- if is_state('input_boolean.urlaubsmodus', 'on') %}{% set h = h + ['Urlaubsmodus ist an'] %}{% endif -%}
-            {%- if is_state('switch.router_wlan_gast', 'on') %}{% set h = h + ['Gast-WLAN ist an'] %}{% endif -%}
-            {%- if is_state('update.router_firmware', 'on') %}{% set h = h + ['Router-Update verfügbar'] %}{% endif -%}
-            {{ h | join('|') }}
+            {%- from 'hinweise.jinja' import offen -%}{{ offen() }}

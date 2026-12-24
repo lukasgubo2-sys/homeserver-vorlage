@@ -7,7 +7,7 @@ input_select:
   display_design:
     name: Display-Design
     icon: mdi:palette
-    options: ["Klassisch", "Nachtblau", "Farbig"]   # schreibt design.py anmelden
+    options: ["Klassisch", "Nachtblau", "Farbig", "Hell", "Himmel", "Querschnitt", "Plakat"]   # schreibt design.py anmelden
 
 shell_command:
   # Mit Vorlage gibt es keine Umleitung mit ">", deshalb über sh -c

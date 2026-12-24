@@ -2,6 +2,7 @@
 # Display-Simulator: baut die erzeugte Display-YAML als Programm und fotografiert die Seiten – ohne das echte Display.
 #   simulator.sh bauen [Design]   Design bauen, z. B. farbig (ohne Angabe: das laufende)
 #   simulator.sh fotos [Seite …]  aktuelle HA-Werte holen, Bilder nach esphome/simulator/arbeit/bilder/
+#       --sonderfaelle            statt der echten Werte: Unwetter, Einspeisung, alles an … (sonderfaelle.json)
 #   simulator.sh design <Design>  Vorschaubilder fürs Repo (mit Beispielwerten, siehe designs/design.py bilder)
 #   simulator.sh weg              Container löschen
 # Läuft in einem eigenen Netz (Home Assistant entdeckt das Schein-Display nicht) und ohne Zugangsdaten im Container.

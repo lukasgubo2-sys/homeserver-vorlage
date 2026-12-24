@@ -1,0 +1,19 @@
+{
+  "titel": "Himmel",
+  "stand": "5. Design",
+  "text": "Der Hintergrund ist ein Himmel, der mit Uhrzeit, Sonnenstand und Wetter mitgeht, auf der Startseite mit Hügeln und Haus. Karten wie aus Glas, schmale Leiste rechts.",
+  "taste": [
+    464,
+    402,
+    248,
+    70
+  ],
+  "farben": {
+    "fenster": "0x1C2C49",
+    "taste": "0x34476B",
+    "text": "0xFFFFFF",
+    "blass": "0xD3DEED",
+    "akzent": "0xFFFFFF",
+    "auf_akzent": "0x10203A"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "titel": "Hell",
+  "stand": "4. Design",
+  "text": "Weiße Karten auf hellem Grund, zarte Farbflächen je Thema, dunkle Schrift. Aufteilung wie „Farbig“.",
+  "taste": [
+    544,
+    402,
+    248,
+    70
+  ],
+  "farben": {
+    "fenster": "0xFFFFFF",
+    "taste": "0xE7EBEF",
+    "text": "0x1B1D24",
+    "blass": "0x596070",
+    "akzent": "0x1B1D24",
+    "auf_akzent": "0xFFFFFF"
+  }
+}

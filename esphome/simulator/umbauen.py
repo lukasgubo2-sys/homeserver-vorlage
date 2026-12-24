@@ -31,7 +31,7 @@ a=t.index('  - platform: debug\n');m=re.compile(r'\n  - platform|\n  #').search(
 t=t[:a]+t[m.start()+1:]
 t=t.replace('esphome:\n  name:','host:\nesphome:\n  name:',1).replace('  name: wohnzimmer-display','  name: simulator',1)
 act='\n'.join(f'    - action: seite_{p}\n      then:\n        - lvgl.page.show: {p}' for p in pages)
-act+='''
+EXTRA='''
     - action: fenster_tag
       then:
         - lambda: id(essen_tag) = 2;
@@ -63,6 +63,10 @@ act+='''
         - script.execute:
             id: dia_leiste_zeigen
             an: true'''
+# Fenster und Leisten gibt es nicht in jedem Design: nur Aktionen einbauen, deren IDs in der YAML vorkommen
+for x in re.split(r'\n(?=    - action: )',EXTRA.strip('\n')):
+    gebraucht=re.findall(r'id\((\w+)\)|script\.execute: (\w+)|^ +id: (\w+)',x,re.M)
+    if all(re.search(rf'^\s*(- )?id: {a or b or c}\b',t,re.M) for a,b,c in gebraucht): act+='\n'+x
 t=t.replace('  actions:\n','  actions:\n'+act+'\n',1)
 t=t.replace('  - platform: debug\n    reset_reason:\n      name: Neustart-Grund\n','')
 t=t.replace('lv_display_get_inactive_time(nullptr) > 20000','false')   # abends ohne dunklen Schleier fotografieren

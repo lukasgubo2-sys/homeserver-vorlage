@@ -5,7 +5,7 @@
   design.py wechseln farbig            Design aufs Display spielen (baut vorher, falls nötig)
   design.py bauen [farbig]             Firmware bauen (ohne Angabe: alle, die nicht mehr aktuell sind)
   design.py bilder [farbig]            Vorschaubilder im Simulator machen (Beispielwerte statt echter Termine)
-  design.py neu 4-name "Titel" [farbig]  neues Design als Kopie eines vorhandenen beginnen
+  design.py neu 8-name "Titel" [farbig]  neues Design als Kopie eines vorhandenen beginnen
   design.py anmelden                   Liste in Home Assistant und designs/README.md neu schreiben
   design.py auftrag                    von systemd: Auswahl aus Home Assistant ausführen
 
@@ -24,6 +24,7 @@ YAML, IP = 'wohnzimmer-display.yaml', '__DISPLAY_IP__'
 sys.path.insert(0, str(HIER / 'gemeinsam'))
 sys.dont_write_bytecode = True
 from auswahl import einbauen
+from wegdruecken import wegdruecken
 
 
 class Design:
@@ -37,14 +38,14 @@ class Design:
         ziel.mkdir(parents=True, exist_ok=True)
         neu = ziel / ('.' + YAML)
         subprocess.run([sys.executable, '-B', self.ordner / 'generator.py', neu], check=True)
-        (ziel / YAML).write_text(einbauen(neu.read_text(), self.titel, self.info)); neu.unlink()
+        (ziel / YAML).write_text(einbauen(wegdruecken(neu.read_text()), self.titel, self.info)); neu.unlink()
         shutil.copyfile(self.ordner / 'display_helpers.h', ziel / 'display_helpers.h')
 
     def stand(self):
         """Prüfsumme von allem, was in der Firmware steckt."""
         h = hashlib.sha256()
         for f in (self.ordner / 'generator.py', self.ordner / 'display_helpers.h', self.ordner / 'info.json',
-                  HIER / 'gemeinsam/auswahl.py', CONFIG / 'secrets.yaml'): h.update(f.read_bytes())
+                  *sorted((HIER / 'gemeinsam').glob('*.py')), CONFIG / 'secrets.yaml'): h.update(f.read_bytes())
         h.update(befehl('docker', 'inspect', '-f', '{{.Image}}', 'esphome').encode())
         return h.hexdigest()
 
@@ -151,7 +152,7 @@ def anmelden():
 
 
 def neu(ordner, titel, von=None):
-    if not re.fullmatch(r'\d+-[a-z0-9-]+', ordner): raise SystemExit('Ordnername bitte wie „4-hell“ (Nummer, Strich, Kleinbuchstaben).')
+    if not re.fullmatch(r'\d+-[a-z0-9-]+', ordner): raise SystemExit('Ordnername bitte wie „8-retro“ (Nummer, Strich, Kleinbuchstaben).')
     v = finde(von) if von else designs()[-1]
     if any(d.titel.lower() == titel.lower() for d in designs()): raise SystemExit(f'„{titel}“ gibt es schon.')
     shutil.copytree(v.ordner, HIER / ordner, ignore=shutil.ignore_patterns('bilder', '__pycache__'))

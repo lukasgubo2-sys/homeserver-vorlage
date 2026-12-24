@@ -1,0 +1,138 @@
+# Hinweise ("Klima Bad meldet sich nicht", "Wäsche ist fertig", ...) wegdrücken – gilt überall gleichzeitig:
+# Wohnzimmer-Display (alle Designs) und Dashboards. Texte und Regeln: custom_templates/hinweise.jinja
+# Weggedrückt bleibt ein Hinweis, bis sein Anlass vorbei ist. Den Rauchalarm kann man nicht wegdrücken.
+
+template:
+  # Merkt sich die weggedrückten Hinweise (übersteht Neustarts, weil mit Auslöser)
+  - triggers:
+      - trigger: event
+        event_type: hinweise_weg
+        id: weg
+      - trigger: event
+        event_type: hinweise_zurueck
+        id: zurueck
+      - trigger: time_pattern
+        minutes: "/5"
+        id: takt
+    sensor:
+      - name: Hinweise weggedrückt
+        unique_id: hinweise_weggedrueckt
+        default_entity_id: sensor.hinweise_weggedrueckt
+        icon: mdi:bell-off-outline
+        state: >-
+          {%- from 'hinweise.jinja' import liste_neu -%}
+          {%- set l = liste_neu((this.attributes.get('liste') or {}) if this else {}, trigger.id, trigger.event.data.schluessel if trigger.id == 'weg' else []) -%}
+          {{ l | regex_findall(': \d{9,}') | count }}
+        attributes:
+          liste: >-
+            {%- from 'hinweise.jinja' import liste_neu -%}
+            {{ liste_neu((this.attributes.get('liste') or {}) if this else {}, trigger.id, trigger.event.data.schluessel if trigger.id == 'weg' else []) }}
+
+  # Die ersten acht Hinweise einzeln, für die Karten in den Dashboards ("keiner" = Platz ist leer)
+  - sensor:
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[0:1] | first | default('') %}{{ titel(t) if t else 'Hinweis 1' }}"
+        unique_id: hinweis_1
+        default_entity_id: sensor.hinweis_1
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[0:1] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[0:1] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[0:1] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[1:2] | first | default('') %}{{ titel(t) if t else 'Hinweis 2' }}"
+        unique_id: hinweis_2
+        default_entity_id: sensor.hinweis_2
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[1:2] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[1:2] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[1:2] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[2:3] | first | default('') %}{{ titel(t) if t else 'Hinweis 3' }}"
+        unique_id: hinweis_3
+        default_entity_id: sensor.hinweis_3
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[2:3] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[2:3] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[2:3] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[3:4] | first | default('') %}{{ titel(t) if t else 'Hinweis 4' }}"
+        unique_id: hinweis_4
+        default_entity_id: sensor.hinweis_4
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[3:4] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[3:4] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[3:4] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[4:5] | first | default('') %}{{ titel(t) if t else 'Hinweis 5' }}"
+        unique_id: hinweis_5
+        default_entity_id: sensor.hinweis_5
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[4:5] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[4:5] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[4:5] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[5:6] | first | default('') %}{{ titel(t) if t else 'Hinweis 6' }}"
+        unique_id: hinweis_6
+        default_entity_id: sensor.hinweis_6
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[5:6] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[5:6] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[5:6] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[6:7] | first | default('') %}{{ titel(t) if t else 'Hinweis 7' }}"
+        unique_id: hinweis_7
+        default_entity_id: sensor.hinweis_7
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[6:7] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[6:7] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[6:7] | first | default('') }}"
+      - name: "{% from 'hinweise.jinja' import offen, titel %}{% set t = offen().split('|')[7:8] | first | default('') %}{{ titel(t) if t else 'Hinweis 8' }}"
+        unique_id: hinweis_8
+        default_entity_id: sensor.hinweis_8
+        icon: "{% from 'hinweise.jinja' import offen, symbol %}{{ symbol(offen().split('|')[7:8] | first | default('')) }}"
+        state: "{% from 'hinweise.jinja' import offen, rest %}{% set t = offen().split('|')[7:8] | first | default('') %}{{ ((rest(t) or 'aktuell')[:250]) if t else 'keiner' }}"
+        attributes:
+          text: "{% from 'hinweise.jinja' import offen %}{{ offen().split('|')[7:8] | first | default('') }}"
+
+script:
+  hinweis_weg:
+    alias: Hinweis wegdrücken
+    description: Drückt einen Hinweis auf Display und Dashboards weg. Entweder text (so wie angezeigt) oder nr (Platz 1 bis 8).
+    icon: mdi:bell-off-outline
+    mode: queued
+    fields:
+      text:
+        description: Text des Hinweises; "Warnung" = Wetterwarnung
+      nr:
+        description: Platz 1 bis 8 (sensor.hinweis_1 …)
+    sequence:
+      - variables:
+          kennung: >-
+            {%- from 'hinweise.jinja' import alle, schluessel -%}
+            {%- set t = state_attr('sensor.hinweis_' ~ nr, 'text') if nr is defined and nr else (text | default('')) -%}
+            {%- if 'arnung' in t[:12] -%}
+              {%- set t = alle().split('|') | select('match', 'Warnung') | first | default('') -%}
+            {%- endif -%}
+            {{ schluessel(t) if t else '' }}
+      - condition: template
+        value_template: "{{ kennung | trim != '' }}"
+      - event: hinweise_weg
+        event_data:
+          schluessel: "{{ [kennung] }}"
+
+  hinweise_alle_weg:
+    alias: Alle Hinweise wegdrücken
+    icon: mdi:bell-off
+    mode: single
+    sequence:
+      - variables:
+          kennungen: >-
+            {%- from 'hinweise.jinja' import offen, schluessel -%}
+            {%- set n = namespace(k=[]) -%}
+            {%- for t in offen().split('|') if t and schluessel(t) %}{% set n.k = n.k + [schluessel(t)] %}{% endfor -%}
+            {{ n.k }}
+      - condition: template
+        value_template: "{{ kennungen | length > 0 }}"
+      - event: hinweise_weg
+        event_data:
+          schluessel: "{{ kennungen }}"
+
+  hinweise_zurueck:
+    alias: Weggedrückte Hinweise wieder zeigen
+    icon: mdi:bell-ring-outline
+    mode: single
+    sequence:
+      - event: hinweise_zurueck

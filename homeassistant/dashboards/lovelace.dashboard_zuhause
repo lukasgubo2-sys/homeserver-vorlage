@@ -68,6 +68,525 @@
               "cards": [
                 {
                   "type": "heading",
+                  "heading": "Mitteilungen",
+                  "heading_style": "title",
+                  "icon": "mdi:bell"
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_1",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 1
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_2",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 2
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_3",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 3
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_4",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 4
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_5",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 5
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_6",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 6
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_7",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 7
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_8",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 8
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "script.hinweise_alle_weg",
+                  "name": "Alle wegdrücken",
+                  "hide_state": true,
+                  "icon": "mdi:bell-off",
+                  "icon_tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_alle_weg"
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_alle_weg"
+                  },
+                  "grid_options": {
+                    "columns": 6,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "script.hinweise_zurueck",
+                  "name": "Wieder zeigen",
+                  "hide_state": true,
+                  "icon": "mdi:bell-ring-outline",
+                  "icon_tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_zurueck"
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_zurueck"
+                  },
+                  "grid_options": {
+                    "columns": 6,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "numeric_state",
+                      "entity": "sensor.hinweise_weggedrueckt",
+                      "above": 0
+                    }
+                  ]
+                }
+              ],
+              "visibility": [
+                {
+                  "condition": "or",
+                  "conditions": [
+                    {
+                      "condition": "and",
+                      "conditions": [
+                        {
+                          "condition": "state",
+                          "entity": "sensor.hinweis_1",
+                          "state_not": "keiner"
+                        },
+                        {
+                          "condition": "state",
+                          "entity": "sensor.hinweis_1",
+                          "state_not": "unavailable"
+                        }
+                      ]
+                    },
+                    {
+                      "condition": "numeric_state",
+                      "entity": "sensor.hinweise_weggedrueckt",
+                      "above": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
                   "heading": "Klima",
                   "heading_style": "title",
                   "icon": "mdi:thermometer"
@@ -1368,6 +1887,525 @@
           "type": "sections",
           "max_columns": 4,
           "sections": [
+            {
+              "type": "grid",
+              "cards": [
+                {
+                  "type": "heading",
+                  "heading": "Mitteilungen",
+                  "heading_style": "title",
+                  "icon": "mdi:bell"
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_1",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 1
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_1",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_2",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 2
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_3",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 3
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_3",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_4",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 4
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_4",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_5",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 5
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_5",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_6",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 6
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_6",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_7",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 7
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_7",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "sensor.hinweis_8",
+                  "color": "orange",
+                  "grid_options": {
+                    "columns": 10,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "icon": "mdi:close",
+                  "show_name": false,
+                  "show_state": false,
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweis_weg",
+                    "data": {
+                      "nr": 8
+                    }
+                  },
+                  "hold_action": {
+                    "action": "none"
+                  },
+                  "grid_options": {
+                    "columns": 2,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_8",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "script.hinweise_alle_weg",
+                  "name": "Alle wegdrücken",
+                  "hide_state": true,
+                  "icon": "mdi:bell-off",
+                  "icon_tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_alle_weg"
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_alle_weg"
+                  },
+                  "grid_options": {
+                    "columns": 6,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "keiner"
+                    },
+                    {
+                      "condition": "state",
+                      "entity": "sensor.hinweis_2",
+                      "state_not": "unavailable"
+                    }
+                  ]
+                },
+                {
+                  "type": "tile",
+                  "entity": "script.hinweise_zurueck",
+                  "name": "Wieder zeigen",
+                  "hide_state": true,
+                  "icon": "mdi:bell-ring-outline",
+                  "icon_tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_zurueck"
+                  },
+                  "tap_action": {
+                    "action": "perform-action",
+                    "perform_action": "script.hinweise_zurueck"
+                  },
+                  "grid_options": {
+                    "columns": 6,
+                    "rows": 1
+                  },
+                  "visibility": [
+                    {
+                      "condition": "numeric_state",
+                      "entity": "sensor.hinweise_weggedrueckt",
+                      "above": 0
+                    }
+                  ]
+                }
+              ],
+              "visibility": [
+                {
+                  "condition": "or",
+                  "conditions": [
+                    {
+                      "condition": "and",
+                      "conditions": [
+                        {
+                          "condition": "state",
+                          "entity": "sensor.hinweis_1",
+                          "state_not": "keiner"
+                        },
+                        {
+                          "condition": "state",
+                          "entity": "sensor.hinweis_1",
+                          "state_not": "unavailable"
+                        }
+                      ]
+                    },
+                    {
+                      "condition": "numeric_state",
+                      "entity": "sensor.hinweise_weggedrueckt",
+                      "above": 0
+                    }
+                  ]
+                }
+              ]
+            },
             {
               "type": "grid",
               "cards": [

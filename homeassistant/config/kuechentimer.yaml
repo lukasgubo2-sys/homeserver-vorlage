@@ -1,0 +1,96 @@
+# Küchen-Timer und "Wohnbereich alles aus" (für das Display-Design "Plakat", gehen aber von überall: Dashboard, App, Sprache).
+# Der Timer läuft in Home Assistant, nicht im Display: Er übersteht einen Neustart des Displays und einen Design-Wechsel.
+# Fertig: Meldefenster auf dem Display (in jedem Design), Esszimmerlampe blinkt dreimal, Mitteilung aufs Handy von Person1, wenn er zuhause ist.
+
+timer:
+  kuechentimer:
+    name: Küchen-Timer
+    duration: "00:10:00"
+    restore: true
+    icon: mdi:timer-outline
+
+script:
+  kuechentimer_start:
+    alias: Küchen-Timer starten
+    icon: mdi:timer-play-outline
+    mode: restart
+    fields:
+      minuten:
+        name: Minuten
+        required: true
+        selector:
+          number: {min: 1, max: 180, unit_of_measurement: min}
+    sequence:
+      - action: timer.start
+        target: {entity_id: timer.kuechentimer}
+        data:
+          duration: "{{ ([1, [180, minuten | int(10)] | min] | max) * 60 }}"
+
+  kuechentimer_stopp:
+    alias: Küchen-Timer abbrechen
+    icon: mdi:timer-off-outline
+    mode: single
+    sequence:
+      - action: timer.cancel
+        target: {entity_id: timer.kuechentimer}
+
+  wohnbereich_alles_aus:
+    alias: Wohnbereich alles aus
+    description: Wohnzimmerlampe, Esszimmerlampe und Weihnachtsstern aus, Musikanlage anhalten. Person1s Zimmer bleibt, wie es ist.
+    icon: mdi:power
+    mode: single
+    sequence:
+      - action: script.lampensignal_beenden
+        data: {szene: aus}
+        continue_on_error: true
+      - action: light.turn_off
+        target: {entity_id: light.esszimmerlampe}
+        continue_on_error: true
+      - if: "{{ is_state('switch.steckdose_weihnachtsstern', 'on') }}"
+        then:
+          - action: script.weihnachtsstern_umschalten
+            continue_on_error: true
+      - if: "{{ is_state('media_player.musikanlage', 'playing') }}"
+        then:
+          - action: media_player.media_pause
+            target: {entity_id: media_player.musikanlage}
+            continue_on_error: true
+
+automation:
+  - id: kuechentimer_fertig
+    alias: Küchen-Timer – fertig melden
+    mode: single
+    triggers:
+      - trigger: event
+        event_type: timer.finished
+        event_data: {entity_id: timer.kuechentimer}
+    actions:
+      - action: esphome.wohnzimmer_display_meldung
+        data: {titel: Timer fertig, nachricht: Der Küchen-Timer ist abgelaufen.}
+        continue_on_error: true
+      - if: "{{ is_state('person.person1', 'home') }}"
+        then:
+          - action: notify.mobile_app_handy_person1
+            data: {title: Timer fertig, message: Der Küchen-Timer ist abgelaufen.}
+            continue_on_error: true
+      # Esszimmerlampe (hängt neben dem Display) blinkt dreimal; vorher wird ihr Zustand gemerkt und danach wiederhergestellt
+      - if: "{{ states('light.esszimmerlampe') in ['on', 'off'] }}"
+        then:
+          - action: scene.create
+            data:
+              scene_id: vor_kuechentimer
+              snapshot_entities: [light.esszimmerlampe]
+          - repeat:
+              count: 3
+              sequence:
+                - action: light.turn_on
+                  target: {entity_id: light.esszimmerlampe}
+                  data: {brightness_pct: 100}
+                  continue_on_error: true
+                - delay: 1
+                - action: light.turn_off
+                  target: {entity_id: light.esszimmerlampe}
+                  continue_on_error: true
+                - delay: 1
+          - action: scene.turn_on
+            target: {entity_id: scene.vor_kuechentimer}

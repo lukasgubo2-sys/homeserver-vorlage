@@ -14,6 +14,7 @@ homeassistant:
     display_kalender: !include display_kalender.yaml
     display_diashow: !include display_diashow.yaml
     display_haus: !include display_haus.yaml
+    hinweise: !include hinweise.yaml
     display_design: !include display_design.yaml
     sprit: !include sprit.yaml
     musikanlage: !include musikanlage.yaml
@@ -37,6 +38,7 @@ homeassistant:
     phasen: !include phasen.yaml
     bewegungslicht: !include bewegungslicht.yaml
     zirkulation: !include zirkulation.yaml
+    kuechentimer: !include kuechentimer.yaml
     homeserver_backup: !include backup.yaml
     strompreis: !include strompreis.yaml
     ki_bericht: !include ki_bericht.yaml

@@ -14,7 +14,7 @@ Du kannst alles übernehmen oder dir nur einzelne Teile herausnehmen. Jeder Ordn
 | Ordner | Dienst | Port |
 |---|---|---|
 | [homeassistant/](homeassistant/) | Home Assistant mit rund 40 YAML-Paketen, Dashboard, Vorlagen | 8123 |
-| [esphome/](esphome/) | Wohnzimmer-Display (Waveshare ESP32-S3, 7 Zoll, 800 × 480) in drei [Designs](esphome/designs/README.md), mit Simulator | 6052 |
+| [esphome/](esphome/) | Wohnzimmer-Display (Waveshare ESP32-S3, 7 Zoll, 800 × 480) in sieben [Designs](esphome/designs/README.md), mit Simulator | 6052 |
 | [messdaten/](messdaten/) | InfluxDB + Grafana für Langzeitwerte | 8086 (nur lokal), 3000 |
 | [ki-assistent/](ki-assistent/) | lokaler Sprach-Assistent mit Ollama, Whisper und Piper, täglicher Energie-Bericht | – |
 | [immich/](immich/) | Fotos, mit eigenem Proxy für öffentliche Freigabelinks | 2283 |
@@ -38,6 +38,8 @@ Du kannst alles übernehmen oder dir nur einzelne Teile herausnehmen. Jeder Ordn
 - **Lampe pulsiert, wenn die Wäsche fertig ist**: [lampensignal.yaml](homeassistant/config/lampensignal.yaml)
 - **Essensplan mit Einkaufsliste**: [essen/](homeassistant/config/essen/)
 - **Totmannschalter ohne eigenen Server draußen**: [lebenszeichen.sh](uptime-kuma/tools/lebenszeichen.sh)
+- **Hinweise überall gleichzeitig wegdrücken**, bis der Anlass neu auftritt: [hinweise.yaml](homeassistant/config/hinweise.yaml), [hinweise.jinja](homeassistant/config/custom_templates/hinweise.jinja)
+- **Küchen-Timer in Home Assistant**, der auf jedem Display-Design meldet: [kuechentimer.yaml](homeassistant/config/kuechentimer.yaml)
 - **Display-Oberfläche testen, ohne sie aufzuspielen**: [esphome/simulator/](esphome/simulator/)
 
 ## Loslegen
@@ -89,4 +91,5 @@ auskommentieren.
 
 Fehler, Fragen und Verbesserungen gern als Issue oder Pull Request. Bitte keine eigenen Adressen, Namen oder Token mitschicken.
 
-Lizenz: [MIT](LICENSE). Spritpreise: [Tankerkönig](https://www.tankerkoenig.de), Songtexte: [LRCLIB](https://lrclib.net).
+Lizenz: [MIT](LICENSE). Das Display-Design „Querschnitt“ enthält abgewandelten Code von Tristan Teufel, ebenfalls MIT
+([Lizenztext](esphome/designs/6-querschnitt/LIZENZ-fremd.txt)). Spritpreise: [Tankerkönig](https://www.tankerkoenig.de), Songtexte: [LRCLIB](https://lrclib.net).
